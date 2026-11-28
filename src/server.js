@@ -19,6 +19,7 @@ const statsPoller = require('./xray/statsPoller');
 const healthMonitor = require('./healthMonitor');
 const { maybeRestartOnSubscriptionFetch } = require('./subRestartLimiter');
 const { getAllHealth } = require('./health');
+const { isClashClient, buildClashSubscription, isSingboxClient, buildSingboxSubscription } = require('./subscriptionFormats');
 // Today's date as YYYY-MM-DD (local server time), for the end-date
 // picker's `min` attribute -- can't pick a date before today.
 function todayDateString() {
@@ -131,11 +132,13 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
-// Public subscription endpoint. No auth, single URL for everyone --
-// a browser (see isBrowserRequest()) gets the HTML panel; every other
-// client gets the same raw base64 link feed, and its own app decides
-// which engine connects. `/sub/:subId/raw` below is an explicit-raw alias.
-function sendRawSubscription(req, res) {
+// Public subscription endpoint. No auth, single URL for everyone. One
+// link model (the entries from xray/links.js) is serialized per client:
+// a browser (see isBrowserRequest()) gets the HTML panel, a Clash-family
+// app gets Mihomo YAML, a sing-box app gets sing-box JSON, and every other
+// client (v2rayNG, v2rayN, Hiddify, ...) gets the raw base64 URI list.
+// `/sub/:subId/raw` below is an explicit-raw alias.
+function sendRawSubscription(req, res, format = 'base64') {
   // A client app refreshing its subscription is exactly the moment a
   // stuck-protocol restart (see docs/problem.md) is most useful and
   // least disruptive -- rate-limited internally so frequent client
@@ -157,6 +160,15 @@ function sendRawSubscription(req, res) {
   // (Hiddify, Happ, v2rayN, etc.), so it imports as "Solo-Panel".
   res.set('Profile-Title', SUBSCRIPTION_NAME);
 
+  // Clash-family apps get a Mihomo YAML profile of the same entries; the
+  // usage info entries below are skipped (they read the header above).
+  if (format === 'clash') {
+    return res.type('text/yaml').send(buildClashSubscription(entries, SUBSCRIPTION_NAME));
+  }
+  // sing-box apps get a sing-box JSON profile (XHTTP entries are left out).
+  if (format === 'singbox') {
+    return res.type('application/json').send(buildSingboxSubscription(entries, SUBSCRIPTION_NAME));
+  }
   const links = entries.map(toUri);
 
   // Leading informational entry (non-functional, 127.0.0.1:443) so a
@@ -229,10 +241,16 @@ app.get('/sub/:subId', (req, res) => {
     return res.status(404).send('Not found');
   }
 
-  if (isBrowserRequest(req)) {
+  // The client app is identified by its User-Agent. Checked before the
+  // browser test so a Clash or sing-box app is never mistaken for a browser.
+  const userAgent = req.get('user-agent');
+  let format = 'base64';
+  if (isClashClient(userAgent)) format = 'clash';
+  else if (isSingboxClient(userAgent)) format = 'singbox';
+  if (format === 'base64' && isBrowserRequest(req)) {
     return sendSubscriptionPanel(req, res, subId);
   }
-  sendRawSubscription(req, res);
+  sendRawSubscription(req, res, format);
 });
 
 // Explicit-raw alias, kept for anyone who already saved this exact URL.
