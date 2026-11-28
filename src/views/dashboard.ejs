@@ -35,7 +35,7 @@
 
   <div class="card">
 
-    <form method="POST" action="/settings/advanced" id="advancedForm">
+    <form method="POST" action="/panel/settings/advanced" id="advancedForm">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
       <h3 style="margin-bottom:8px;">Modes</h3>
@@ -102,7 +102,7 @@
   </div>
 </div>
 
-<form method="POST" action="/settings/usage/reset" id="resetUsageForm" class="inline">
+<form method="POST" action="/panel/settings/usage/reset" id="resetUsageForm" class="inline">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 </form>
 <div class="modal-backdrop" id="reset-usage-modal" onclick="if(event.target===this) closeResetUsageModal()">
@@ -119,7 +119,7 @@
 <div class="modal-backdrop" id="password-modal" onclick="if(event.target===this) closePasswordModal()">
   <div class="modal-box">
     <h3>Change Password</h3>
-    <form method="POST" action="/settings/password" id="passwordForm">
+    <form method="POST" action="/panel/settings/password" id="passwordForm">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label style="text-align:left;">Current password</label>
       <input type="password" name="current_password" required autocomplete="current-password">
@@ -388,7 +388,7 @@
 
     var submitBtn = document.getElementById('passwordSubmitBtn');
     submitBtn.disabled = true;
-    fetch('/settings/password', {
+    fetch('/panel/settings/password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(new FormData(passwordForm)),

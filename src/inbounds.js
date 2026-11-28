@@ -8,18 +8,33 @@ const crypto = require('crypto');
 const { db, getConfigValue, setConfigValue } = require('./db');
 const { getCore, listCores } = require('./cores');
 const { generatePath, PROTOCOLS, TRANSPORTS } = require('./utils');
+const { SUPPORTED_TRANSPORTS: SINGBOX_TRANSPORTS } = require('./singbox/config');
+const { SUPPORTED_TRANSPORTS_BY_PROTOCOL: MIHOMO_TRANSPORTS_BY_PROTOCOL } = require('./mihomo/config');
 const { getModeState, isRowEnabled } = require('./modes');
+const { isExhausted } = require('./subscriptionLimits');
 
 // Every (core x protocol x transport) combo this panel generates.
 // Credentials are shared per protocol across transports. Order here
 // is also seeding order, so it determines each row's internal port
 // (see xray/config.js). protocols/transports share a single source
 // of truth with modes.js's MODE_DIMENSIONS (see utils.js's
-// PROTOCOLS/TRANSPORTS).
+// PROTOCOLS/TRANSPORTS). A core whose matrix is not a full
+// protocols x transports grid adds `supports(protocol, transport)`.
 const CORE_COMBOS = {
   xray: {
     protocols: PROTOCOLS,
     transports: TRANSPORTS,
+  },
+  singbox: {
+    protocols: PROTOCOLS,
+    // The official sing-box build has no XHTTP.
+    transports: TRANSPORTS.filter((transport) => SINGBOX_TRANSPORTS.includes(transport)),
+  },
+  mihomo: {
+    protocols: PROTOCOLS,
+    transports: TRANSPORTS,
+    // Mihomo has no httpupgrade listener and its trojan listener has no XHTTP.
+    supports: (protocol, transport) => (MIHOMO_TRANSPORTS_BY_PROTOCOL[protocol] || []).includes(transport),
   },
 };
 
@@ -91,6 +106,7 @@ function ensureGeneratedInbounds() {
         }
         const creds = credentialsByProtocol[protocol];
         for (const transport of combo.transports) {
+          if (combo.supports && !combo.supports(protocol, transport)) continue; // this core cannot serve the combo
           const key = `${core}:${protocol}:${transport}`;
           if (existingCombos.has(key)) continue; // already seeded -- never duplicate
           insert.run(core, protocol, transport, generatePath(), creds.client_uuid, creds.trojan_password, crypto.randomBytes(16).toString('hex'));
@@ -133,9 +149,15 @@ function resetUsage() {
 }
 
 // Rebuild one core's config from current DB state and (re)start it.
-// Only rows whose mode is enabled (modes.js) are served.
+// Only rows whose mode is enabled (modes.js) are served. While the
+// usage/time limit is reached (subscriptionLimits.js) the core is
+// stopped and not started, so every reload path respects the limit.
 async function reloadCore(coreName) {
   const core = getCore(coreName);
+  if (isExhausted(getTotalTrafficBytes())) {
+    if (core.status() === 'running') await core.stop();
+    return;
+  }
   const modeState = getModeState();
   const rows = listInbounds().filter(
     (row) => row.core === coreName && isRowEnabled(row, modeState)

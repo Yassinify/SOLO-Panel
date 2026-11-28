@@ -12,7 +12,7 @@ const SqliteSessionStore = require('./sessionStore');
 const inbounds = require('./inbounds');
 const { listCores } = require('./cores');
 const { orderInbounds } = require('./priority');
-const { buildAllClientLinks, buildLinksForInbound, buildUsageInfoLink, labelForInbound } = require('./xray/links');
+const { buildAllClientEntries, buildLinksForInbound, toUri, buildUsageInfoLink, labelForInbound } = require('./xray/links');
 const { internalPortForRow } = require('./cores/ports');
 const { attachProxy } = require('./xray/proxy');
 const statsPoller = require('./xray/statsPoller');
@@ -53,6 +53,7 @@ const { formatBytes, formatGbOrMb, formatUsagePair, QR_ICON_SVG, currentRegion, 
 const { MODE_DIMENSIONS, getModeState, setModeState, isRowEnabled, emptyDimensions, labelForMode, getEnabledAlpnValues, getEnabledFingerprints } = require('./modes');
 const { getLimits, setLimits, getUsageSummary, buildUserinfoHeader } = require('./subscriptionLimits');
 const { getSimpleRemarks, setSimpleRemarks } = require('./advancedOptions');
+const limitEnforcer = require('./limitEnforcer');
 
 const SUBSCRIPTION_NAME = 'Solo-Panel';
 
@@ -66,9 +67,11 @@ function externalHostFor(req) {
 }
 
 // Distinguishes a browser from a VPN client app, so one subscription
-// URL can serve both. Client apps don't send a Mozilla-style User-Agent.
+// URL can serve both. A browser asks for HTML (`Accept: text/html`); a
+// VPN client app fetching a subscription does not. PasarGuard uses the
+// same rule.
 function isBrowserRequest(req) {
-  return /Mozilla/i.test(req.get('user-agent') || '');
+  return /text\/html/i.test(req.get('accept') || '');
 }
 
 // Single source of truth for the dashboard/subscription-panel overall
@@ -129,9 +132,9 @@ app.get('/health', (req, res) => {
 });
 
 // Public subscription endpoint. No auth, single URL for everyone --
-// content-negotiated by User-Agent (see isBrowserRequest()): a
-// browser gets the HTML panel, a VPN client app gets the raw base64
-// link feed. `/sub/:subId/raw` below is an explicit-raw alias.
+// a browser (see isBrowserRequest()) gets the HTML panel; every other
+// client gets the same raw base64 link feed, and its own app decides
+// which engine connects. `/sub/:subId/raw` below is an explicit-raw alias.
 function sendRawSubscription(req, res) {
   // A client app refreshing its subscription is exactly the moment a
   // stuck-protocol restart (see docs/problem.md) is most useful and
@@ -141,7 +144,7 @@ function sendRawSubscription(req, res) {
 
   // Rows whose mode is currently disabled are left out entirely.
   const enabledRows = inbounds.listInbounds().filter((row) => isRowEnabled(row));
-  const links = buildAllClientLinks(orderInbounds(enabledRows), externalHostFor(req), getEnabledAlpnValues(), getEnabledFingerprints(), getSimpleRemarks());
+  const entries = buildAllClientEntries(orderInbounds(enabledRows), externalHostFor(req), getEnabledAlpnValues(), getEnabledFingerprints(), getSimpleRemarks());
 
   // Native time/traffic limits for clients that read it (Hiddify,
   // Happ, NekoBox, v2rayN, etc. all show this in their own UI) --
@@ -153,6 +156,8 @@ function sendRawSubscription(req, res) {
   // Name shown for the subscription in clients that read this header
   // (Hiddify, Happ, v2rayN, etc.), so it imports as "Solo-Panel".
   res.set('Profile-Title', SUBSCRIPTION_NAME);
+
+  const links = entries.map(toUri);
 
   // Leading informational entry (non-functional, 127.0.0.1:443) so a
   // client app's server list shows days-left/usage-left directly.
@@ -240,7 +245,7 @@ app.get('/sub/:subId/raw', (req, res) => {
 
 app.get('/login', (req, res) => {
   if (req.session && req.session.adminId) {
-    return res.redirect('/');
+    return res.redirect('/panel');
   }
   res.render('login', { error: null, csrfToken: getOrCreateCsrfToken(req) });
 });
@@ -254,7 +259,7 @@ app.post('/login', requireCsrf, (req, res) => {
   }
 
   req.session.adminId = user.id;
-  res.redirect('/');
+  res.redirect('/panel');
 });
 
 app.post('/logout', requireCsrf, (req, res) => {
@@ -270,7 +275,7 @@ app.post('/logout', requireCsrf, (req, res) => {
 // destroyed immediately -- the admin must log back in with the new
 // password, so there's no stale session using a since-changed
 // password hash.
-app.post('/settings/password', requireAuth, requireCsrf, (req, res) => {
+app.post('/panel/settings/password', requireAuth, requireCsrf, (req, res) => {
   const { current_password, new_password, confirm_password } = req.body;
 
   if (!verifyLogin(current_password)) {
@@ -289,7 +294,14 @@ app.post('/settings/password', requireAuth, requireCsrf, (req, res) => {
   });
 });
 
-app.get('/', requireAuth, (req, res) => {
+// The main domain never shows the panel: a valid session goes to the
+// panel, everyone else (no session or an expired one) to the login page.
+app.get('/', (req, res) => {
+  res.redirect(req.session && req.session.adminId ? '/panel' : '/login');
+});
+
+// Admin dashboard. All panel pages and actions live under /panel.
+app.get('/panel', requireAuth, (req, res) => {
   const externalHost = externalHostFor(req);
   const health = getAllHealth();
   const modeState = getModeState();
@@ -344,7 +356,7 @@ app.get('/', requireAuth, (req, res) => {
 // only restart if the mode selection actually changed. New state is
 // persisted and cores reloaded BEFORE responding, so the redirect
 // always lands on an up-to-date dashboard.
-app.post('/settings/advanced', requireAuth, requireCsrf, async (req, res) => {
+app.post('/panel/settings/advanced', requireAuth, requireCsrf, async (req, res) => {
   const newState = {};
   for (const [dimension, values] of Object.entries(MODE_DIMENSIONS)) {
     newState[dimension] = {};
@@ -358,7 +370,7 @@ app.post('/settings/advanced', requireAuth, requireCsrf, async (req, res) => {
   // enabled options. Nothing is persisted and no core is restarted.
   const invalidDimensions = emptyDimensions(newState);
   if (invalidDimensions.length > 0) {
-    return res.redirect(`/?modesError=${invalidDimensions.join(',')}`);
+    return res.redirect(`/panel?modesError=${invalidDimensions.join(',')}`);
   }
 
   const modesChanged = JSON.stringify(getModeState()) !== JSON.stringify(newState);
@@ -371,15 +383,19 @@ app.post('/settings/advanced', requireAuth, requireCsrf, async (req, res) => {
     await inbounds.reloadCores(); // only restart cores when a mode actually changed
   }
 
-  res.redirect('/');
+  // New limits may have just been reached or lifted: stop/start cores now.
+  await limitEnforcer.enforceNow();
+
+  res.redirect('/panel');
 });
 
 // Zeroes out the tracked usage total (up_bytes/down_bytes across every
 // inbound) -- the dashboard's Usage limit (GB) reset icon. Leaves the
 // admin's usage-limit-GB setting and the days-left countdown untouched.
-app.post('/settings/usage/reset', requireAuth, requireCsrf, (req, res) => {
+app.post('/panel/settings/usage/reset', requireAuth, requireCsrf, async (req, res) => {
   inbounds.resetUsage();
-  res.redirect('/');
+  await limitEnforcer.enforceNow(); // a usage-exhausted subscription starts serving again
+  res.redirect('/panel');
 });
 
 server.listen(PORT, HOST, () => {
@@ -401,10 +417,14 @@ statsPoller.start();
 // Periodically check every generated endpoint's reachability.
 healthMonitor.start();
 
+// Stops all cores when the usage/time limit is reached; restarts them when lifted.
+limitEnforcer.start();
+
 async function shutdown() {
   console.log('Shutting down: stopping all cores...');
   statsPoller.stop();
   healthMonitor.stop();
+  limitEnforcer.stop();
   await Promise.all(listCores().map((core) => core.stop()));
   server.close(() => process.exit(0));
 }

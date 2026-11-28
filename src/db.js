@@ -54,7 +54,8 @@ db.exec(`
 `);
 
 // Inbounds table: one row per auto-generated inbound (see
-// inbounds.js#ensureGeneratedInbounds). `core` is always 'xray'.
+// inbounds.js#ensureGeneratedInbounds). `core` names the registered core
+// serving the row (see cores/index.js).
 // ALPN/fingerprint aren't stored per row — generated at share-link
 // build time instead (see xray/links.js).
 // Rename-and-recreate the table if it's in an old pre-`core`-column shape.
