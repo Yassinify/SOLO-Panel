@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notebook</title>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f6f7f9; color: #1f2933; }
+    main { max-width: 560px; margin: 0 auto; padding: 48px 16px; }
+    h1 { margin: 0 0 4px; font-size: 28px; }
+    .sub { margin: 0 0 24px; color: #616e7c; }
+    form { display: flex; gap: 8px; margin-bottom: 20px; }
+    input { flex: 1; padding: 10px 12px; font-size: 16px; border: 1px solid #cbd2d9; border-radius: 6px; }
+    button { padding: 10px 14px; font-size: 14px; border: 0; border-radius: 6px; background: #2f6fed; color: #fff; cursor: pointer; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px; background: #fff; border: 1px solid #e4e7eb; border-radius: 6px; word-break: break-word; }
+    li button { background: #e4e7eb; color: #3e4c59; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Notebook</h1>
+    <p class="sub">Jot something down. Notes are public and only the latest 50 are kept.</p>
+    <form id="noteForm">
+      <input id="noteText" maxlength="200" placeholder="Write a note" required>
+      <button type="submit">Add</button>
+    </form>
+    <ul id="notes"></ul>
+  </main>
+  <script>
+    var list = document.getElementById('notes');
+    var form = document.getElementById('noteForm');
+    var input = document.getElementById('noteText');
+
+    // Notes are user-supplied and public, so they are always inserted as text, never as HTML.
+    function render(notes) {
+      list.textContent = '';
+      notes.forEach(function (note) {
+        var item = document.createElement('li');
+        var label = document.createElement('span');
+        label.textContent = note.body;
+        var remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = 'Delete';
+        remove.addEventListener('click', function () { call('DELETE', '/api/notes/' + note.id); });
+        item.appendChild(label);
+        item.appendChild(remove);
+        list.appendChild(item);
+      });
+    }
+
+    function call(method, url, payload) {
+      return fetch(url, {
+        method: method,
+        headers: { 'Content-Type': 'application/json' },
+        body: payload ? JSON.stringify(payload) : undefined,
+      })
+        .then(function (res) { return res.json(); })
+        .then(function (data) { if (Array.isArray(data)) render(data); })
+        .catch(function () {});
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      call('POST', '/api/notes', { text: input.value });
+      input.value = '';
+    });
+
+    call('GET', '/api/notes');
+  </script>
+</body>
+</html>

@@ -54,6 +54,7 @@ const { MODE_DIMENSIONS, getModeState, setModeState, isRowEnabled, emptyDimensio
 const { getLimits, setLimits, getUsageSummary, buildUserinfoHeader } = require('./subscriptionLimits');
 const { getSimpleRemarks, setSimpleRemarks } = require('./advancedOptions');
 const limitEnforcer = require('./limitEnforcer');
+const decoy = require('./decoy');
 
 // Subscription title shown in client apps (Profile-Title): "Solo Panel - <version>".
 const SUBSCRIPTION_NAME = `Solo Panel - ${APP_VERSION}`;
@@ -295,11 +296,9 @@ app.post('/panel/settings/password', requireAuth, requireCsrf, (req, res) => {
   });
 });
 
-// The main domain never shows the panel: a valid session goes to the
-// panel, everyone else (no session or an expired one) to the login page.
-app.get('/', (req, res) => {
-  res.redirect(req.session && req.session.adminId ? '/panel' : '/login');
-});
+// The main domain serves a public decoy website (see decoy.js) instead of
+// the panel or a login redirect. The admin opens /login directly.
+app.use(decoy.router);
 
 // Admin dashboard. All panel pages and actions live under /panel.
 app.get('/panel', requireAuth, (req, res) => {
@@ -396,6 +395,16 @@ app.post('/panel/settings/advanced', requireAuth, requireCsrf, async (req, res) 
 app.post('/panel/settings/usage/reset', requireAuth, requireCsrf, async (req, res) => {
   inbounds.resetUsage();
   await limitEnforcer.enforceNow(); // a usage-exhausted subscription starts serving again
+  res.redirect('/panel');
+});
+
+// Replaces every endpoint's path and credentials (the dashboard's Rotate
+// links button). Old links stop working; clients must refresh the
+// subscription. Cores are reloaded BEFORE responding so the redirect
+// lands on an up-to-date dashboard.
+app.post('/panel/settings/rotate', requireAuth, requireCsrf, async (req, res) => {
+  inbounds.rotateCredentials();
+  await inbounds.reloadCores();
   res.redirect('/panel');
 });
 

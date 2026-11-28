@@ -135,6 +135,34 @@ function resetUsage() {
   db.prepare('UPDATE inbounds SET up_bytes = 0, down_bytes = 0').run();
 }
 
+// Give every inbound a fresh random path and fresh credentials (vless
+// UUID / trojan password, still shared per protocol), so a blocked or
+// leaked set of links can be replaced without a redeploy. Rows, traffic
+// counters and the subscription token are untouched. Callers must run
+// reloadCores() afterwards so the cores pick up the new values.
+function rotateCredentials() {
+  const usedPaths = new Set();
+  const credentialsByProtocol = {};
+  const update = db.prepare('UPDATE inbounds SET path = ?, client_uuid = ?, trojan_password = ? WHERE id = ?');
+
+  db.transaction(() => {
+    for (const row of listInbounds()) {
+      if (!credentialsByProtocol[row.protocol]) {
+        credentialsByProtocol[row.protocol] = row.protocol === 'vless'
+          ? { client_uuid: crypto.randomUUID(), trojan_password: null }
+          : { client_uuid: null, trojan_password: crypto.randomBytes(12).toString('hex') };
+      }
+      const creds = credentialsByProtocol[row.protocol];
+
+      let newPath = generatePath();
+      while (usedPaths.has(newPath)) newPath = generatePath(); // paths must stay unique per row
+      usedPaths.add(newPath);
+
+      update.run(newPath, creds.client_uuid, creds.trojan_password, row.id);
+    }
+  })();
+}
+
 // Rebuild one core's config from current DB state and (re)start it.
 // Only rows whose mode is enabled (modes.js) are served. While the
 // usage/time limit is reached (subscriptionLimits.js) the core is
@@ -174,6 +202,7 @@ module.exports = {
   getOrCreateGlobalSubscriptionId,
   addClientTraffic,
   resetUsage,
+  rotateCredentials,
   reloadCore,
   reloadCores,
 };
