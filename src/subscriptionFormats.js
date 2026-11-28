@@ -15,6 +15,26 @@ function isSingboxClient(userAgent) {
   return /sing-box/i.test(userAgent || '');
 }
 
+// Fallback order when a client's own core has no enabled rows: Xray first,
+// then sing-box, then Mihomo.
+const CORE_CHAIN = ['xray', 'singbox', 'mihomo'];
+
+// The core whose rows each output format serves. The base64 URI list is
+// for Xray-family apps (v2rayNG, v2rayN, Hiddify, ...) and is also the
+// default for an unrecognized client.
+const FORMAT_CORE = { base64: 'xray', singbox: 'singbox', clash: 'mihomo' };
+
+// Picks the one core a client is served, so a client never sees the rows of
+// every core mixed together. `rows` are the enabled inbound rows. Uses the
+// format's own core when it has rows, else the first core in CORE_CHAIN that
+// does.
+function coreForFormat(format, rows) {
+  const available = new Set(rows.map((row) => row.core));
+  const preferred = FORMAT_CORE[format] || CORE_CHAIN[0];
+  if (available.has(preferred)) return preferred;
+  return CORE_CHAIN.find((core) => available.has(core)) || preferred;
+}
+
 // Our fingerprint names match Mihomo's except Xray's "randomized".
 function clashFingerprint(fingerprint) {
   return fingerprint === 'randomized' ? 'random' : fingerprint;
@@ -179,4 +199,4 @@ function buildSingboxSubscription(entries, profileName) {
   return `${JSON.stringify(config, null, 2)}\n`;
 }
 
-module.exports = { isClashClient, buildClashSubscription, isSingboxClient, buildSingboxSubscription };
+module.exports = { isClashClient, buildClashSubscription, isSingboxClient, buildSingboxSubscription, coreForFormat };
