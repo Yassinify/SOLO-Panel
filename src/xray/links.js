@@ -3,6 +3,11 @@
 // uses security=tls on the public port 443 -- ALPN/fingerprint are
 // client-side hints only, they don't need to match xray-core config.
 // One inbound row fans out into one link per (ALPN x fingerprint) combo.
+//
+// Each link is first built as a plain "entry" object (the structured
+// link model below); serializers such as toUri() turn an entry into a
+// client format. Further formats (Clash, sing-box) belong here too, so
+// they all share the same fan-out and broken-combo filtering.
 'use strict';
 
 const { ALPN_VARIANTS, FINGERPRINTS, regionFlag } = require('../utils');
@@ -11,25 +16,32 @@ const { labelForMode } = require('../modes');
 // Railway gives every service one HTTPS domain on the standard port.
 const EXTERNAL_PORT = 443;
 
+// Display name per core, used in remarks and labels so rows from
+// different cores never share a name. Unknown cores show their raw name.
+// The names live in modes.js (MODE_LABELS.core), shared with the dashboard.
+function coreLabel(core) {
+  return labelForMode('core', core);
+}
+
 // Grouping label for one DB row (used on the dashboard, which lists
 // rows, not individual link variants).
 function labelForInbound(inbound) {
-  return `${inbound.protocol.toUpperCase()} / ${inbound.transport.toUpperCase()}`;
+  return `${coreLabel(inbound.core)} / ${inbound.protocol.toUpperCase()} / ${inbound.transport.toUpperCase()}`;
 }
 
-// Per-link remark, e.g. "🇺🇸 VLESS - WS - http/1.1 - Chrome". Port is
+// Per-link remark, e.g. "🇺🇸 Xray - VLESS - WS - http/1.1 - Chrome". Port is
 // never included -- every link uses the fixed EXTERNAL_PORT (443).
 function remarkFor(inbound, alpn, fingerprint) {
   const flag = regionFlag();
   const prefix = flag ? `${flag} ` : '';
   const fpLabel = labelForMode('fingerprint', fingerprint);
-  return `${prefix}${inbound.protocol.toUpperCase()} - ${inbound.transport.toUpperCase()} - ${alpn} - ${fpLabel}`;
+  return `${prefix}${coreLabel(inbound.core)} - ${inbound.protocol.toUpperCase()} - ${inbound.transport.toUpperCase()} - ${alpn} - ${fpLabel}`;
 }
 
 // Simplified remark, e.g. flag + "VLESS - 01" -- "Advanced options"
 // toggle (advancedOptions.js) on the dashboard. Hides transport/ALPN/
 // fingerprint entirely; `number` is this link's position within its
-// own protocol's sequence (assigned by buildAllClientLinks() below),
+// own protocol's sequence (assigned by buildAllClientEntries() below),
 // zero-padded to `width` digits so client apps that sort server lists
 // alphabetically still show them in the right order once there are
 // 10+ variants ("01".. "10", not "1", "10", "2"...).
@@ -39,23 +51,23 @@ function simpleRemarkFor(inbound, number, width) {
   return `${prefix}${inbound.protocol.toUpperCase()} - ${String(number).padStart(width, '0')}`;
 }
 
-// Query params shared by vless/trojan.
-function buildTransportParams(inbound, alpn, fingerprint, host) {
+// Query params shared by vless/trojan, built from a link entry.
+function buildTransportParams(entry) {
   // VLESS URIs require an explicit `encryption` field (always 'none'
   // -- xray-core's transport-layer TLS handles encryption). Trojan
   // URIs don't use this field.
-  const paramsObj = inbound.protocol === 'vless' ? { encryption: 'none' } : {};
+  const paramsObj = entry.protocol === 'vless' ? { encryption: 'none' } : {};
   Object.assign(paramsObj, {
-    type: inbound.transport,
+    type: entry.transport,
     security: 'tls',
-    alpn,
-    fp: fingerprint,
-    sni: host,
-    path: inbound.path,
-    host,
+    alpn: entry.alpn,
+    fp: entry.fingerprint,
+    sni: entry.host,
+    path: entry.path,
+    host: entry.host,
   });
   const params = new URLSearchParams(paramsObj);
-  if (inbound.transport === 'xhttp') {
+  if (entry.transport === 'xhttp') {
     params.set('mode', 'auto');
   }
   return params;
@@ -84,53 +96,66 @@ function isBrokenCombo(transport, alpn, fingerprint) {
   return false;
 }
 
-// Build one share link for one (inbound row x ALPN x fingerprint)
-// combo. Returns null if externalHost is unknown or the combo is broken.
-function buildOneLink({ inbound, externalHost, alpn, fingerprint, remarkOverride }) {
+// Build one link entry for one (inbound row x ALPN x fingerprint)
+// combo: a plain object with everything a serializer needs (`core` is
+// the core serving the row). Returns null if externalHost is unknown,
+// the combo is broken, or the protocol has no link format.
+function buildEntry({ inbound, externalHost, alpn, fingerprint, remarkOverride }) {
   if (!externalHost) return null;
 
   if (isBrokenCombo(inbound.transport, alpn, fingerprint)) return null;
 
-  const remark = remarkOverride || remarkFor(inbound, alpn, fingerprint);
+  let secret;
+  if (inbound.protocol === 'vless') secret = inbound.client_uuid;
+  else if (inbound.protocol === 'trojan') secret = inbound.trojan_password;
+  else return null;
 
-  const params = buildTransportParams(inbound, alpn, fingerprint, externalHost).toString();
-  const encodedRemark = encodeURIComponent(remark);
-
-  if (inbound.protocol === 'vless') {
-    return `vless://${inbound.client_uuid}@${externalHost}:${EXTERNAL_PORT}?${params}#${encodedRemark}`;
-  }
-  if (inbound.protocol === 'trojan') {
-    return `trojan://${inbound.trojan_password}@${externalHost}:${EXTERNAL_PORT}?${params}#${encodedRemark}`;
-  }
-  return null;
+  return {
+    core: inbound.core,
+    protocol: inbound.protocol,
+    transport: inbound.transport,
+    secret, // vless uuid or trojan password
+    host: externalHost,
+    port: EXTERNAL_PORT,
+    path: inbound.path,
+    alpn,
+    fingerprint,
+    remark: remarkOverride || remarkFor(inbound, alpn, fingerprint),
+  };
 }
 
-// Every link variant for one inbound row (one per ALPN x fingerprint
-// combo). alpnValues/fingerprints default to every variant; callers
-// normally pass the admin's currently-enabled subsets (modes.js).
-function buildLinksForInbound({ inbound, externalHost, alpnValues = ALPN_VARIANTS, fingerprints = FINGERPRINTS }) {
+// Serialize one entry as a vless:// or trojan:// share link.
+function toUri(entry) {
+  const params = buildTransportParams(entry).toString();
+  return `${entry.protocol}://${entry.secret}@${entry.host}:${entry.port}?${params}#${encodeURIComponent(entry.remark)}`;
+}
+
+// Every entry for one inbound row (one per ALPN x fingerprint combo).
+// alpnValues/fingerprints default to every variant; callers normally
+// pass the admin's currently-enabled subsets (modes.js).
+function buildEntriesForInbound({ inbound, externalHost, alpnValues = ALPN_VARIANTS, fingerprints = FINGERPRINTS }) {
   if (!externalHost) return [];
 
-  const links = [];
+  const entries = [];
   for (const alpn of alpnValues) {
     for (const fingerprint of fingerprints) {
-      const link = buildOneLink({ inbound, externalHost, alpn, fingerprint });
-      if (link) links.push(link);
+      const entry = buildEntry({ inbound, externalHost, alpn, fingerprint });
+      if (entry) entries.push(entry);
     }
   }
-  return links;
+  return entries;
 }
 
-// Every link variant for every inbound row -- the full subscription content.
-// When `simpleRemarks` is true (advancedOptions.js's toggle), every link's
+// Every entry for every inbound row -- the full subscription content.
+// When `simpleRemarks` is true (advancedOptions.js's toggle), every entry's
 // remark is replaced with a short "<protocol> - <number>" form instead of
 // the full descriptive one: the full ordered (inbound, alpn, fingerprint)
 // combo list is built first (excluding broken combos), per-protocol totals
 // are counted to pick each protocol's zero-pad width, then running numbers
 // are assigned within that same order.
-function buildAllClientLinks(inboundRows, externalHost, alpnValues = ALPN_VARIANTS, fingerprints = FINGERPRINTS, simpleRemarks = false) {
+function buildAllClientEntries(inboundRows, externalHost, alpnValues = ALPN_VARIANTS, fingerprints = FINGERPRINTS, simpleRemarks = false) {
   if (!simpleRemarks) {
-    return inboundRows.flatMap((inbound) => buildLinksForInbound({ inbound, externalHost, alpnValues, fingerprints }));
+    return inboundRows.flatMap((inbound) => buildEntriesForInbound({ inbound, externalHost, alpnValues, fingerprints }));
   }
 
   const combos = [];
@@ -153,15 +178,25 @@ function buildAllClientLinks(inboundRows, externalHost, alpnValues = ALPN_VARIAN
   }
 
   const protocolCounters = {};
-  const links = [];
+  const entries = [];
   for (const combo of combos) {
     const protocol = combo.inbound.protocol;
     protocolCounters[protocol] = (protocolCounters[protocol] || 0) + 1;
     const remark = simpleRemarkFor(combo.inbound, protocolCounters[protocol], protocolWidths[protocol]);
-    const link = buildOneLink({ inbound: combo.inbound, externalHost, alpn: combo.alpn, fingerprint: combo.fingerprint, remarkOverride: remark });
-    if (link) links.push(link);
+    const entry = buildEntry({ inbound: combo.inbound, externalHost, alpn: combo.alpn, fingerprint: combo.fingerprint, remarkOverride: remark });
+    if (entry) entries.push(entry);
   }
-  return links;
+  return entries;
+}
+
+// Every link variant for one inbound row, as URI strings.
+function buildLinksForInbound(options) {
+  return buildEntriesForInbound(options).map(toUri);
+}
+
+// Every link variant for every inbound row, as URI strings.
+function buildAllClientLinks(...args) {
+  return buildAllClientEntries(...args).map(toUri);
 }
 
 // Non-functional "informational" entry for the raw subscription feed
@@ -173,4 +208,12 @@ function buildUsageInfoLink(remark) {
   return `vless://00000000-0000-0000-0000-000000000000@127.0.0.1:443?${params}#${encodeURIComponent(remark)}`;
 }
 
-module.exports = { buildAllClientLinks, buildLinksForInbound, buildUsageInfoLink, labelForInbound };
+module.exports = {
+  buildAllClientLinks,
+  buildLinksForInbound,
+  buildAllClientEntries,
+  buildEntriesForInbound,
+  toUri,
+  buildUsageInfoLink,
+  labelForInbound,
+};

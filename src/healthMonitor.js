@@ -10,6 +10,7 @@ const { internalPortForRow } = require('./cores/ports');
 const { recordSuccess, recordFailure, pruneMissingIds } = require('./health');
 const { reportCoreHealth } = require('./recovery');
 const { getModeState, isRowEnabled } = require('./modes');
+const { isExhausted } = require('./subscriptionLimits');
 
 const POLL_INTERVAL_MS = 15000;
 const CONNECT_TIMEOUT_MS = 3000;
@@ -39,9 +40,17 @@ async function pollOnce() {
   // Cache each core's healthCheck() result per poll cycle (one call
   // per core, not per row).
   const coreHealthCache = new Map();
+  // Cores are intentionally stopped while the usage/time limit is
+  // reached (limitEnforcer.js): report rows as unavailable, but don't
+  // feed recovery.js, which would try to "recover" a deliberate stop.
+  const limitReached = isExhausted(inbounds.getTotalTrafficBytes());
 
   async function isCoreHealthy(coreName) {
     if (coreHealthCache.has(coreName)) return coreHealthCache.get(coreName);
+    if (limitReached) {
+      coreHealthCache.set(coreName, false);
+      return false;
+    }
     const result = await getCore(coreName).healthCheck();
     // Feeds automatic recovery -- see recovery.js.
     await reportCoreHealth(coreName, result.healthy);

@@ -1,6 +1,7 @@
 // Admin-settable subscription time limit (days) and usage limit (GB).
 // Persisted in app_config, defaults to unlimited when never saved.
-// Only tracks/displays days-left/usage-left -- doesn't enforce it.
+// Computes days-left/usage-left; limitEnforcer.js enforces it by
+// stopping the cores once isExhausted() is true.
 'use strict';
 
 const { getConfigValue, setConfigValue } = require('./db');
@@ -72,6 +73,15 @@ function getUsageSummary(totalUsedBytes) {
   };
 }
 
+// True when a set usage limit is fully used up OR a set day limit has
+// run out. Unlimited dimensions never exhaust.
+function isExhausted(totalUsedBytes) {
+  const summary = getUsageSummary(totalUsedBytes);
+  const usageExhausted = !summary.unlimitedUsage && summary.usageLeftBytes <= 0;
+  const timeExhausted = !summary.unlimitedDays && summary.daysLeft <= 0;
+  return usageExhausted || timeExhausted;
+}
+
 // Builds the value for the "Subscription-Userinfo" response header
 // that several client apps (Hiddify, Happ, NekoBox, v2rayN, etc.)
 // already know how to parse, to show time/traffic limits natively in
@@ -104,4 +114,4 @@ function buildUserinfoHeader({ uploadBytes, downloadBytes }) {
   ].join('; ');
 }
 
-module.exports = { getLimits, setLimits, getUsageSummary, buildUserinfoHeader };
+module.exports = { getLimits, setLimits, getUsageSummary, isExhausted, buildUserinfoHeader };

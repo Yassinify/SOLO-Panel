@@ -3,7 +3,7 @@
 // DB via inbounds.addClientTraffic(). Kept separate from server.js to
 // keep route wiring focused; started/stopped alongside the HTTP
 // server's lifecycle. Core-agnostic on purpose — loops over every
-// registered core (currently xray only) instead of hardcoding one,
+// registered core instead of hardcoding one,
 // so a future additional core needs no change here.
 'use strict';
 
