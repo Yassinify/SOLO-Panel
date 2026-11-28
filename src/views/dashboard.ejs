@@ -88,6 +88,12 @@
 
       <button type="submit" id="applyBtn" class="btn btn-apply btn-block" style="margin-top:16px;" disabled>Apply Changes</button>
     </form>
+
+    <hr class="section-divider">
+
+    <h3 style="margin-bottom:8px;">Rotate links</h3>
+    <p class="muted" style="margin:0 0 12px;">Replaces the path and credentials of every endpoint. Old links stop working until each client refreshes the subscription.</p>
+    <button type="button" class="btn btn-danger btn-block" onclick="openRotateModal()">Rotate links</button>
   </div>
 </div>
 
@@ -112,6 +118,20 @@
     <div class="modal-actions">
       <button type="button" class="btn btn-tertiary" onclick="closeResetUsageModal()">No</button>
       <button type="button" class="btn btn-danger" onclick="confirmResetUsage()">Yes, reset</button>
+    </div>
+  </div>
+</div>
+
+<form method="POST" action="/panel/settings/rotate" id="rotateForm" class="inline">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+</form>
+<div class="modal-backdrop" id="rotate-modal" onclick="if(event.target===this) closeRotateModal()">
+  <div class="modal-box">
+    <h3>Rotate links?</h3>
+    <p class="muted">This replaces the path and credentials of every endpoint and restarts the proxy engine. Your current links will stop working, so you'll need to refresh the subscription in each client app.</p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-tertiary" onclick="closeRotateModal()">Cancel</button>
+      <button type="button" class="btn btn-danger" onclick="confirmRotate()">Yes, rotate</button>
     </div>
   </div>
 </div>
@@ -360,6 +380,17 @@
   function confirmResetUsage() {
     closeResetUsageModal();
     document.getElementById('resetUsageForm').submit();
+  }
+
+  function openRotateModal() {
+    document.getElementById('rotate-modal').classList.add('open');
+  }
+  function closeRotateModal() {
+    document.getElementById('rotate-modal').classList.remove('open');
+  }
+  function confirmRotate() {
+    closeRotateModal();
+    document.getElementById('rotateForm').submit();
   }
 
   function openPasswordModal() {
