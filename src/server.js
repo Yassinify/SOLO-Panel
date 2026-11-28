@@ -19,7 +19,6 @@ const statsPoller = require('./xray/statsPoller');
 const healthMonitor = require('./healthMonitor');
 const { maybeRestartOnSubscriptionFetch } = require('./subRestartLimiter');
 const { getAllHealth } = require('./health');
-const { isClashClient, buildClashSubscription, isSingboxClient, buildSingboxSubscription, coreForFormat } = require('./subscriptionFormats');
 // Today's date as YYYY-MM-DD (local server time), for the end-date
 // picker's `min` attribute -- can't pick a date before today.
 function todayDateString() {
@@ -54,11 +53,9 @@ const { formatBytes, formatGbOrMb, formatUsagePair, QR_ICON_SVG, currentRegion, 
 const { MODE_DIMENSIONS, getModeState, setModeState, isRowEnabled, emptyDimensions, labelForMode, getEnabledAlpnValues, getEnabledFingerprints } = require('./modes');
 const { getLimits, setLimits, getUsageSummary, buildUserinfoHeader } = require('./subscriptionLimits');
 const { getSimpleRemarks, setSimpleRemarks } = require('./advancedOptions');
-const { PRESET_GROUPS, PRESET_RULES, getPresetState, setPresetState, getEnabledPresets } = require('./presetRules');
 const limitEnforcer = require('./limitEnforcer');
 
-// Subscription title shown in client apps (Profile-Title) and used as the
-// Clash/sing-box selector name: "Solo Panel - <version>".
+// Subscription title shown in client apps (Profile-Title): "Solo Panel - <version>".
 const SUBSCRIPTION_NAME = `Solo Panel - ${APP_VERSION}`;
 
 // The public host clients connect to. Uses whichever domain the
@@ -135,29 +132,20 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
-// Public subscription endpoint. No auth, single URL for everyone. One
-// link model (the entries from xray/links.js) is serialized per client:
-// a browser (see isBrowserRequest()) gets the HTML panel, a Clash-family
-// app gets Mihomo YAML (Mihomo rows), a sing-box app gets sing-box JSON
-// (sing-box rows), and every other client (v2rayNG, v2rayN, Hiddify, ...)
-// gets the raw base64 URI list (Xray rows). See coreForFormat() for the
-// fallback when a core has no enabled rows.
+// Public subscription endpoint. No auth, single URL for everyone: a
+// browser (see isBrowserRequest()) gets the HTML panel, every other
+// client (v2rayNG, v2rayN, Hiddify, ...) gets the raw base64 URI list.
 // `/sub/:subId/raw` below is an explicit-raw alias.
-function sendRawSubscription(req, res, format = 'base64') {
+function sendRawSubscription(req, res) {
   // A client app refreshing its subscription is exactly the moment a
   // stuck-protocol restart (see docs/problem.md) is most useful and
   // least disruptive -- rate-limited internally so frequent client
   // polling can't restart cores too often.
   maybeRestartOnSubscriptionFetch();
 
-  // Rows whose mode is currently disabled are left out entirely. The client
-  // is then served the rows of ONE core (Xray, else sing-box, else Mihomo),
-  // chosen before the entries are built so simple-remark numbers stay
-  // contiguous.
+  // Rows whose mode is currently disabled are left out entirely.
   const enabledRows = inbounds.listInbounds().filter((row) => isRowEnabled(row));
-  const servedCore = coreForFormat(format, enabledRows);
-  const clientRows = enabledRows.filter((row) => row.core === servedCore);
-  const entries = buildAllClientEntries(orderInbounds(clientRows), externalHostFor(req), getEnabledAlpnValues(), getEnabledFingerprints(), getSimpleRemarks());
+  const entries = buildAllClientEntries(orderInbounds(enabledRows), externalHostFor(req), getEnabledAlpnValues(), getEnabledFingerprints(), getSimpleRemarks());
 
   // Native time/traffic limits for clients that read it (Hiddify,
   // Happ, NekoBox, v2rayN, etc. all show this in their own UI) --
@@ -170,15 +158,6 @@ function sendRawSubscription(req, res, format = 'base64') {
   // (Hiddify, Happ, v2rayN, etc.), so it imports as "Solo Panel - <version>".
   res.set('Profile-Title', SUBSCRIPTION_NAME);
 
-  // Clash-family apps get a Mihomo YAML profile of the same entries; the
-  // usage info entries below are skipped (they read the header above).
-  if (format === 'clash') {
-    return res.type('text/yaml').send(buildClashSubscription(entries, SUBSCRIPTION_NAME, getEnabledPresets()));
-  }
-  // sing-box apps get a sing-box JSON profile (XHTTP entries are left out).
-  if (format === 'singbox') {
-    return res.type('application/json').send(buildSingboxSubscription(entries, SUBSCRIPTION_NAME, getEnabledPresets()));
-  }
   const links = entries.map(toUri);
 
   // Leading informational entry (non-functional, 127.0.0.1:443) so a
@@ -251,16 +230,10 @@ app.get('/sub/:subId', (req, res) => {
     return res.status(404).send('Not found');
   }
 
-  // The client app is identified by its User-Agent. Checked before the
-  // browser test so a Clash or sing-box app is never mistaken for a browser.
-  const userAgent = req.get('user-agent');
-  let format = 'base64';
-  if (isClashClient(userAgent)) format = 'clash';
-  else if (isSingboxClient(userAgent)) format = 'singbox';
-  if (format === 'base64' && isBrowserRequest(req)) {
+  if (isBrowserRequest(req)) {
     return sendSubscriptionPanel(req, res, subId);
   }
-  sendRawSubscription(req, res, format);
+  sendRawSubscription(req, res);
 });
 
 // Explicit-raw alias, kept for anyone who already saved this exact URL.
@@ -374,9 +347,6 @@ app.get('/panel', requireAuth, (req, res) => {
     todayDate: todayDateString(),
     limitUsageGB: limits.usageGB === null ? '' : limits.usageGB,
     simpleRemarks: getSimpleRemarks(),
-    presetGroups: PRESET_GROUPS,
-    presetRules: PRESET_RULES,
-    presetState: getPresetState(),
     daysLeftText: usageSummary.unlimitedDays ? 'Unlimited' : `${usageSummary.daysLeft} Days`,
     usageLeftText: usageSummary.unlimitedUsage ? `${formatBytes(usageSummary.usageUsedBytes)} / Unlimited` : formatBytes(usageSummary.usageLeftBytes),
     dataDirWarning,
@@ -409,14 +379,6 @@ app.post('/panel/settings/advanced', requireAuth, requireCsrf, async (req, res) 
   setModeState(newState);
   setLimits({ days: daysFromEndDate(req.body.end_date), usageGB: req.body.usage_gb });
   setSimpleRemarks(req.body.simple_remarks === 'on');
-
-  // Preset rules only change the Clash/sing-box profiles clients fetch, so
-  // they never need a core restart.
-  const newPresetState = {};
-  for (const preset of PRESET_RULES) {
-    newPresetState[preset.id] = req.body[`preset_${preset.id}`] === 'on';
-  }
-  setPresetState(newPresetState);
 
   if (modesChanged) {
     await inbounds.reloadCores(); // only restart cores when a mode actually changed

@@ -6,8 +6,7 @@
 //
 // Each link is first built as a plain "entry" object (the structured
 // link model below); serializers such as toUri() turn an entry into a
-// client format. Further formats (Clash, sing-box) belong here too, so
-// they all share the same fan-out and broken-combo filtering.
+// client format.
 'use strict';
 
 const { ALPN_VARIANTS, FINGERPRINTS, regionFlag } = require('../utils');
@@ -16,11 +15,12 @@ const { labelForMode } = require('../modes');
 // Railway gives every service one HTTPS domain on the standard port.
 const EXTERNAL_PORT = 443;
 
-// Display name per core, used in remarks and labels so rows from
-// different cores never share a name. Unknown cores show their raw name.
-// The names live in modes.js (MODE_LABELS.core), shared with the dashboard.
+// Display name per core, used in remarks and labels. Unknown cores
+// show their raw name.
+const CORE_LABELS = { xray: 'Xray' };
+
 function coreLabel(core) {
-  return labelForMode('core', core);
+  return CORE_LABELS[core] || core;
 }
 
 // Grouping label for one DB row (used on the dashboard, which lists

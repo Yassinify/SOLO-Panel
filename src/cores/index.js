@@ -3,13 +3,9 @@
 'use strict';
 
 const xrayCore = require('./xrayCore');
-const singboxCore = require('./singboxCore');
-const mihomoCore = require('./mihomoCore');
 
 const CORES = {
   xray: xrayCore,
-  singbox: singboxCore,
-  mihomo: mihomoCore,
 };
 
 function getCore(name) {

@@ -6,16 +6,13 @@
 
 const { getConfigValue, setConfigValue } = require('./db');
 const { ALPN_VARIANTS, FINGERPRINTS, PROTOCOLS, TRANSPORTS } = require('./utils');
-const { listCores } = require('./cores');
 
-// Toggleable values per dimension. core comes from the core registry
-// (cores/index.js); protocol/transport share a single source of truth
-// with inbounds.js's CORE_COMBOS (see utils.js's PROTOCOLS/TRANSPORTS).
-// alpn/fingerprint aren't row attributes (see xray/links.js) -- consulted
-// via getEnabledAlpnValues()/getEnabledFingerprints() instead of
-// isRowEnabled().
+// Toggleable values per dimension. protocol/transport share a single
+// source of truth with inbounds.js's CORE_COMBOS (see utils.js's
+// PROTOCOLS/TRANSPORTS). alpn/fingerprint aren't row attributes (see
+// xray/links.js) -- consulted via getEnabledAlpnValues()/
+// getEnabledFingerprints() instead of isRowEnabled().
 const MODE_DIMENSIONS = {
-  core: listCores().map((core) => core.name),
   protocol: PROTOCOLS,
   transport: TRANSPORTS,
   alpn: ALPN_VARIANTS,
@@ -38,7 +35,6 @@ function configKey(dimension, value) {
 
 // Human-friendly labels for the toggle UI (dashboard.ejs).
 const MODE_LABELS = {
-  core: { xray: 'Xray', singbox: 'sing-box', mihomo: 'Mihomo' },
   protocol: { vless: 'VLESS', trojan: 'Trojan' },
   transport: { ws: 'WebSocket', xhttp: 'XHTTP', httpupgrade: 'HTTP Upgrade' },
   alpn: { 'http/1.1': 'HTTP/1.1', h2: 'HTTP/2' },
@@ -74,10 +70,9 @@ function setModeState(newState) {
   }
 }
 
-// Whether a row should currently be served (core AND protocol AND transport enabled).
+// Whether a row should currently be served (protocol AND transport enabled).
 function isRowEnabled(row, state = getModeState()) {
   return (
-    !!state.core[row.core] &&
     !!state.protocol[row.protocol] &&
     !!state.transport[row.transport]
   );

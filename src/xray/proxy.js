@@ -15,8 +15,8 @@ const net = require('net');
  *   picked up without restarting the proxy).
  * @param {(row: object) => number} internalPortForRow - core-aware
  *   port lookup (see src/cores/ports.js); takes the whole inbound row,
- *   not just its id, since the port range depends on which core (xray
- *   vs sing-box) actually serves that row.
+ *   not just its id, since the port range depends on which core
+ *   serves that row.
  */
 function attachProxy(server, listInbounds, internalPortForRow) {
   function findInboundForPath(path) {

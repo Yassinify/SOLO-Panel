@@ -8,8 +8,6 @@ const crypto = require('crypto');
 const { db, getConfigValue, setConfigValue } = require('./db');
 const { getCore, listCores } = require('./cores');
 const { generatePath, PROTOCOLS, TRANSPORTS } = require('./utils');
-const { SUPPORTED_TRANSPORTS: SINGBOX_TRANSPORTS } = require('./singbox/config');
-const { SUPPORTED_TRANSPORTS_BY_PROTOCOL: MIHOMO_TRANSPORTS_BY_PROTOCOL } = require('./mihomo/config');
 const { getModeState, isRowEnabled } = require('./modes');
 const { isExhausted } = require('./subscriptionLimits');
 
@@ -24,17 +22,6 @@ const CORE_COMBOS = {
   xray: {
     protocols: PROTOCOLS,
     transports: TRANSPORTS,
-  },
-  singbox: {
-    protocols: PROTOCOLS,
-    // The official sing-box build has no XHTTP.
-    transports: TRANSPORTS.filter((transport) => SINGBOX_TRANSPORTS.includes(transport)),
-  },
-  mihomo: {
-    protocols: PROTOCOLS,
-    transports: TRANSPORTS,
-    // Mihomo has no httpupgrade listener and its trojan listener has no XHTTP.
-    supports: (protocol, transport) => (MIHOMO_TRANSPORTS_BY_PROTOCOL[protocol] || []).includes(transport),
   },
 };
 
