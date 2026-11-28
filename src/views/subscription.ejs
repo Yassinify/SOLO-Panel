@@ -15,7 +15,7 @@
       <% } %>
       <span><%= location.name %></span>
     </p>
-    <p class="muted" style="margin:0;">📅 <%= daysLeftText %>&nbsp;&nbsp;📊 <%= usageLeftText %></p>
+    <p class="muted" style="margin:0;">📅 <%= daysLeftText %>&nbsp;&nbsp;📊 <%= usageLeftText %><%- include('partials/infoTip', { text: 'Days left, and data used out of the total allowed. Unlimited means no limit is set.' }) %></p>
 
     <div class="link-box">
       <code id="sub-raw" tabindex="0" role="button" aria-label="Copy subscription URL to clipboard" title="Click to copy" onclick="copyLink('sub-raw')"><%= subLink %></code>
@@ -24,7 +24,7 @@
   </div>
 
   <div class="card">
-    <h2 style="margin-bottom:6px;">Available Links</h2>
+    <h2 style="margin-bottom:6px;">Available Links<%- include('partials/infoTip', { text: 'Each entry is one way to connect. Open one to copy its link or scan its QR code. Client apps only need the subscription link above, which already includes all of them.' }) %></h2>
 
     <% endpoints.forEach((ep) => { %>
       <details class="endpoint-card">
@@ -69,6 +69,7 @@
 </div>
 
 <%- include('partials/qrModal') %>
+<%- include('partials/infoTipScript') %>
 
 <div class="toast" id="copy-toast" role="status" aria-live="polite">Copied to clipboard</div>
 <script>
@@ -92,4 +93,5 @@
     }
   });
 </script>
+<%- include('partials/modalScript') %>
 <%- include('partials/footer') %>

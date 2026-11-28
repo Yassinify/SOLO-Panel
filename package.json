@@ -12,17 +12,17 @@
     "node": ">=20"
   },
   "dependencies": {
-    "express": "^4.19.2",
+    "express": "^4.22.3",
     "ejs": "^6.0.1",
-    "better-sqlite3": "^11.3.0",
+    "better-sqlite3": "^11.10.0",
     "express-session": "^1.19.0",
     "bcryptjs": "^3.0.3",
-    "adm-zip": "^0.6.0"
+    "adm-zip": "^0.6.1"
   },
   "allowScripts": {
     "better-sqlite3": true
   },
   "overrides": {
-    "body-parser": "^1.20.6"
+    "body-parser": "^1.20.9"
   }
 }

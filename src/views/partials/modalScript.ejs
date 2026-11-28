@@ -1,0 +1,55 @@
+<%# Close animation for every .modal-backdrop popup (see .closing in css/style.css). Include once per page, after the popups. %>
+<script>
+  // The popups are shown and hidden by adding and removing .open (several
+  // open/close functions per page). Instead of changing each of them, this
+  // watches the class: when .open is removed, .closing keeps the popup on
+  // screen while the exit animation plays, then is removed. Same idea as
+  // closeModalLayer() in Vexa Panel. With animations off (reduced motion)
+  // the popup is hidden at once.
+  (function () {
+    // At most one pending "animation ended" listener per popup, so a popup
+    // that is closed, reopened and closed again never has a stale one.
+    function stopWaiting(backdrop) {
+      if (backdrop._onCloseEnd) {
+        backdrop.removeEventListener('animationend', backdrop._onCloseEnd);
+        backdrop._onCloseEnd = null;
+      }
+    }
+
+    function startClosing(backdrop) {
+      stopWaiting(backdrop);
+      backdrop.classList.add('closing');
+      if (getComputedStyle(backdrop).animationName === 'none') {
+        backdrop.classList.remove('closing');
+        return;
+      }
+      backdrop._onCloseEnd = function (e) {
+        // The card's own animation also bubbles up; only the popup's counts.
+        if (e.target !== backdrop) return;
+        stopWaiting(backdrop);
+        backdrop.classList.remove('closing');
+      };
+      backdrop.addEventListener('animationend', backdrop._onCloseEnd);
+    }
+
+    var observer = new MutationObserver(function (records) {
+      records.forEach(function (record) {
+        var backdrop = record.target;
+        var wasOpen = (record.oldValue || '').split(/\s+/).indexOf('open') !== -1;
+        if (backdrop.classList.contains('open')) {
+          // Opened again while still closing: cancel the close.
+          if (backdrop.classList.contains('closing')) {
+            stopWaiting(backdrop);
+            backdrop.classList.remove('closing');
+          }
+        } else if (wasOpen) {
+          startClosing(backdrop);
+        }
+      });
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('.modal-backdrop'), function (backdrop) {
+      observer.observe(backdrop, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+    });
+  })();
+</script>
