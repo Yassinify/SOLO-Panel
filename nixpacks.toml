@@ -7,4 +7,4 @@ nixPkgs = ["nodejs_20"]
 # from GitHub every single build. Cached dirs are stripped from the
 # final image, so this has no effect on what actually ships/runs.
 [phases.install]
-cacheDirectories = ["/root/.cache/xray-core", "/root/.cache/singbox", "/root/.cache/mihomo"]
+cacheDirectories = ["/root/.cache/xray-core"]

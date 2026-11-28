@@ -1,12 +1,10 @@
 **Languages:** English | [فارسی](README.fa.md)
 
-# SOLO Panel: Free Self-Hosted VPN Panel for Railway (Xray-core, sing-box, Mihomo, VLESS, Trojan)
+# SOLO Panel: Free Self-Hosted VPN Panel for Railway (Xray-core, VLESS, Trojan)
 
 **SOLO Panel** is an open-source, self-hosted **VPN / proxy panel** that
 you deploy to [Railway](https://railway.com) in a few clicks. It runs
-[Xray-core](https://github.com/XTLS/Xray-core),
-[sing-box](https://github.com/SagerNet/sing-box) and
-[Mihomo](https://github.com/MetaCubeX/mihomo) for you, creates your
+[Xray-core](https://github.com/XTLS/Xray-core) for you, creates your
 **VLESS** and **Trojan** connections automatically, and gives you **one
 subscription link** to paste into your VPN app on phone or computer.
 
@@ -14,7 +12,7 @@ No VPS, no Linux commands, no database to install, and no manual
 config files.
 
 **Keywords:** VPN panel, proxy panel, Xray panel, Xray-core panel,
-VLESS, Trojan, sing-box, Mihomo, WebSocket, XHTTP, HTTP Upgrade,
+VLESS, Trojan, WebSocket, XHTTP, HTTP Upgrade,
 subscription link,
 Railway deploy, self-hosted VPN, Node.js, open source.
 
@@ -43,8 +41,7 @@ and it shows you the connections your VPN apps can use.
 
 SOLO Panel does three things for you:
 
-1. **Runs the VPN engines** (Xray-core, sing-box and Mihomo) inside your
-   Railway project.
+1. **Runs the VPN engine** (Xray-core) inside your Railway project.
 2. **Creates every connection automatically**: different protocols
    and transports, so you have backups if one stops working.
 3. **Gives you a single subscription link.** Paste it into a VPN app
@@ -62,20 +59,17 @@ SOLO Panel does three things for you:
 
 - **One-click deploy** on Railway - fork the repo and deploy.
 - **Zero configuration** - works with no settings at all.
-- **Three engines** - Xray-core, sing-box and Mihomo run side by side,
-  so you get more connections to try if one is blocked.
 - **Automatic connections** - VLESS and Trojan, over WebSocket, XHTTP
-  and HTTP Upgrade (each engine offers the combinations it supports),
-  with several TLS fingerprints and ALPN options.
+  and HTTP Upgrade, with several TLS fingerprints and ALPN options.
 - **One subscription link** that works in VPN apps and also opens a
   readable status page in a normal browser.
-- **Mode switches** - turn individual engines, protocols, transports,
+- **Mode switches** - turn individual protocols, transports,
   ALPN values or fingerprints on or off from the dashboard.
 - **Time and data limits** - set an end date and a data allowance;
   the dashboard and many VPN apps show what is left, and the VPN stops
   serving traffic when a limit is reached.
 - **Health monitoring and automatic recovery** - the panel checks
-  every connection and restarts an engine if it gets stuck.
+  every connection and restarts the engine if it gets stuck.
 - **Password-only admin login** with CSRF protection.
 - **Mobile-friendly dashboard.**
 
@@ -166,7 +160,7 @@ instead: connection health, time left and data left.
 | ---- | --------------------- |
 | **VPN / proxy** | A service that sends your internet traffic through another server. |
 | **Railway** | A hosting platform where you can run apps without managing a server. |
-| **Xray-core, sing-box, Mihomo** | The open-source engines that actually carry your VPN traffic. SOLO Panel starts and controls them. |
+| **Xray-core** | The open-source engine that actually carries your VPN traffic. SOLO Panel starts and controls it. |
 | **VLESS, Trojan** | Two VPN protocols: different "languages" between your app and the server. |
 | **WebSocket, XHTTP, HTTP Upgrade** | Ways of carrying that traffic so it looks like ordinary web traffic. |
 | **ALPN, TLS fingerprint** | Small details of how your app starts a secure connection. Different values help when one is blocked. |
@@ -187,8 +181,6 @@ Railway, add them under your service → **Variables**.
 | `SESSION_SECRET` | auto-generated                               | Only set this if you need one fixed value shared by several instances. |
 | `DATA_DIR`       | your Volume's mount path, or `./data` if none | Where data is stored. Only set this yourself if you are not using a Railway Volume. |
 | `XRAY_VERSION`   | latest release at install time               | Pin a specific Xray-core version for reproducible builds. |
-| `SINGBOX_VERSION` | latest release at install time              | Pin a specific sing-box version for reproducible builds. |
-| `MIHOMO_VERSION` | latest release at install time               | Pin a specific Mihomo version for reproducible builds. |
 | `PUBLIC_DOMAIN`  | unset                                        | Fallback domain for links. Links normally match the domain you actually visit. |
 
 `RAILWAY_PUBLIC_DOMAIN` and `RAILWAY_REPLICA_REGION` are set
@@ -225,38 +217,34 @@ redeploy. See [Step 2](#step-2---add-persistent-storage-important).
 Yes. Set an end date and a data allowance in the dashboard. Leave
 them empty for unlimited. These limits are shown to you and in many
 VPN apps. When either limit is reached, the panel stops the VPN
-engines so no traffic is served. They start again once you raise the
+engine so no traffic is served. It starts again once you raise the
 limit, change the end date or reset the usage. See
 [Known limitations](#known-limitations) for the small delay involved.
 
 ### Why does the connection drop when I change a setting?
-Changing which engines, protocols or transports are enabled restarts
-the VPN engines, which briefly disconnects everyone. Change limits only, and
+Changing which protocols or transports are enabled restarts
+the VPN engine, which briefly disconnects everyone. Change limits only, and
 nothing restarts.
 
 ### Which VPN protocols does it support?
 VLESS and Trojan, carried over WebSocket, XHTTP and HTTP Upgrade,
-all served through Railway's single secure HTTPS port. Xray-core offers
-every combination, sing-box has no XHTTP, and Mihomo offers VLESS over
-WebSocket and XHTTP and Trojan over WebSocket.
+all served through Railway's single secure HTTPS port.
 
 ---
 
 ## Known limitations
 
 - **Limits are enforced with a small delay.** When the end date passes
-  or the data allowance is used up, the engines are stopped. The panel
+  or the data allowance is used up, the engine is stopped. The panel
   checks the limits every 15 seconds and usage counters update every 30
   seconds, so a little traffic can pass after the allowance runs out.
-- **Usage counting is approximate for sing-box and Mihomo.** It samples
-  open connections, so very short connections can be missed.
 - **Changing connection modes briefly disconnects everyone**, because
-  the proxy engines restart.
+  the proxy engine restarts.
 - **Lost password.** `ADMIN_PASSWORD` only applies on first start. If
   you forget your password and cannot log in, you must wipe your
   storage and start over, which also resets all generated
   connections.
-- **Linux only.** The proxy engines do not run on Windows. Test via
+- **Linux only.** The proxy engine does not run on Windows. Test via
   WSL or Linux, or simply deploy to Railway.
 
 ---
@@ -268,12 +256,12 @@ Railway.
 
 ```bash
 cp .env.example .env   # edit as needed; everything in it is optional
-npm install             # also downloads the proxy engines
+npm install             # also downloads the proxy engine
 npm start
 ```
 
 Then open `http://localhost:3000`. On Windows the admin interface
-works but the proxy engines will not start, so use WSL/Linux or test
+works but the proxy engine will not start, so use WSL/Linux or test
 on Railway.
 
 ---
