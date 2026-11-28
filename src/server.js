@@ -19,7 +19,7 @@ const statsPoller = require('./xray/statsPoller');
 const healthMonitor = require('./healthMonitor');
 const { maybeRestartOnSubscriptionFetch } = require('./subRestartLimiter');
 const { getAllHealth } = require('./health');
-const { isClashClient, buildClashSubscription, isSingboxClient, buildSingboxSubscription } = require('./subscriptionFormats');
+const { isClashClient, buildClashSubscription, isSingboxClient, buildSingboxSubscription, coreForFormat } = require('./subscriptionFormats');
 // Today's date as YYYY-MM-DD (local server time), for the end-date
 // picker's `min` attribute -- can't pick a date before today.
 function todayDateString() {
@@ -135,8 +135,10 @@ app.get('/health', (req, res) => {
 // Public subscription endpoint. No auth, single URL for everyone. One
 // link model (the entries from xray/links.js) is serialized per client:
 // a browser (see isBrowserRequest()) gets the HTML panel, a Clash-family
-// app gets Mihomo YAML, a sing-box app gets sing-box JSON, and every other
-// client (v2rayNG, v2rayN, Hiddify, ...) gets the raw base64 URI list.
+// app gets Mihomo YAML (Mihomo rows), a sing-box app gets sing-box JSON
+// (sing-box rows), and every other client (v2rayNG, v2rayN, Hiddify, ...)
+// gets the raw base64 URI list (Xray rows). See coreForFormat() for the
+// fallback when a core has no enabled rows.
 // `/sub/:subId/raw` below is an explicit-raw alias.
 function sendRawSubscription(req, res, format = 'base64') {
   // A client app refreshing its subscription is exactly the moment a
@@ -145,9 +147,14 @@ function sendRawSubscription(req, res, format = 'base64') {
   // polling can't restart cores too often.
   maybeRestartOnSubscriptionFetch();
 
-  // Rows whose mode is currently disabled are left out entirely.
+  // Rows whose mode is currently disabled are left out entirely. The client
+  // is then served the rows of ONE core (Xray, else sing-box, else Mihomo),
+  // chosen before the entries are built so simple-remark numbers stay
+  // contiguous.
   const enabledRows = inbounds.listInbounds().filter((row) => isRowEnabled(row));
-  const entries = buildAllClientEntries(orderInbounds(enabledRows), externalHostFor(req), getEnabledAlpnValues(), getEnabledFingerprints(), getSimpleRemarks());
+  const servedCore = coreForFormat(format, enabledRows);
+  const clientRows = enabledRows.filter((row) => row.core === servedCore);
+  const entries = buildAllClientEntries(orderInbounds(clientRows), externalHostFor(req), getEnabledAlpnValues(), getEnabledFingerprints(), getSimpleRemarks());
 
   // Native time/traffic limits for clients that read it (Hiddify,
   // Happ, NekoBox, v2rayN, etc. all show this in their own UI) --
