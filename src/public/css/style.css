@@ -777,6 +777,13 @@ input[type="number"] {
 }
 .modal-backdrop.open {
   display: flex;
+  animation: modal-overlay-in 0.16s ease-out;
+}
+/* Close: modalScript.ejs swaps .open for .closing and keeps the popup on
+   screen while this plays, then removes .closing. */
+.modal-backdrop.closing {
+  display: flex;
+  animation: modal-overlay-out 0.16s ease-in forwards;
 }
 .modal-box {
   background: var(--surface-glass);
@@ -790,18 +797,68 @@ input[type="number"] {
   width: 100%;
   max-width: 320px;
   text-align: center;
-  /* Same opacity+scale+translateY motion as the profile dropdown
-     (`.profile-dropdown`/`.profile-dropdown.open` above) -- every
-     popup in the panel opens with this one shared animation. */
-  opacity: 0;
-  transform: scale(0.95) translateY(-4px);
-  transition:
-    opacity 0.12s ease,
-    transform 0.12s ease;
 }
+/* Popup open and close motion, same as Vexa Panel: the overlay and its
+   blur fade in, the card fades in while sliding up 6px (160ms). Closing
+   plays the same backwards. A transition cannot do this, because the
+   backdrop switches between display:none and display:flex. */
 .modal-backdrop.open .modal-box {
-  opacity: 1;
-  transform: scale(1) translateY(0);
+  animation: modal-card-in 0.16s ease-out;
+}
+.modal-backdrop.closing .modal-box {
+  animation: modal-card-out 0.16s ease-in forwards;
+}
+@keyframes modal-overlay-in {
+  from {
+    background-color: rgba(4, 7, 13, 0);
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+  }
+  to {
+    background-color: rgba(4, 7, 13, 0.6);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+}
+@keyframes modal-overlay-out {
+  from {
+    background-color: rgba(4, 7, 13, 0.6);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+  to {
+    background-color: rgba(4, 7, 13, 0);
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+  }
+}
+@keyframes modal-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes modal-card-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop.open,
+  .modal-backdrop.closing,
+  .modal-backdrop.open .modal-box,
+  .modal-backdrop.closing .modal-box {
+    animation: none;
+  }
 }
 .modal-box h3 {
   margin-bottom: 4px;
@@ -825,7 +882,7 @@ input[type="number"] {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
+  gap: 16px;
   margin-top: 20px;
 }
 
@@ -1240,7 +1297,7 @@ input[type="number"] {
 .mode-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 10px;
+  gap: 12px;
   margin-bottom: 8px;
 }
 .mode-toggle {
@@ -1298,4 +1355,127 @@ input[type="number"] {
 .mode-toggle:has(input:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Info (i) icon (views/partials/infoTip.ejs) -- an explanation that
+   stays out of the way until asked for. The icon is 16px but its hit
+   area is 28px (44px is the touch minimum elsewhere; this sits inline
+   with text, so it is as large as a line allows). The negative margins
+   cancel the extra 6px, so the icon never makes its line taller. The
+   text itself is shown by the shared tooltip script
+   (views/partials/infoTipScript.ejs) in .info-tip-popup below. */
+.info-tip {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -6px -6px -6px 0;
+  vertical-align: middle;
+  border-radius: var(--radius-capsule);
+  color: var(--text-muted);
+  cursor: default;
+  text-transform: none;
+  transition: color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.info-tip:hover,
+.info-tip:focus-visible {
+  color: var(--text);
+}
+.info-tip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+.info-tip-svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+/* The shared tooltip: one fixed element on <body>, positioned by the
+   script. Same look as the Vexa Panel tooltip: panel surface, 1px
+   border, rounded corners, soft shadow and an arrow pointing at the
+   icon (--tip-arrow-x is set by the script; .below puts the tip under
+   the icon). It fades in while sliding 6px and closes the same way
+   backwards. z-index 400 keeps it above modals (100), the profile menu
+   (160), the toast (200) and notifications (300). */
+.info-tip-popup {
+  display: none;
+  position: fixed;
+  z-index: 400;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 260px;
+  padding: 10px 14px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  corner-shape: squircle;
+  box-shadow: var(--shadow-md);
+  --tip-shift: 6px;
+}
+.info-tip-popup.below {
+  --tip-shift: -6px;
+}
+.info-tip-popup.open {
+  display: block;
+  animation: info-tip-in 0.16s ease-out;
+}
+.info-tip-popup.closing {
+  display: block;
+  animation: info-tip-out 0.16s ease-in forwards;
+}
+.info-tip-popup::after {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  left: var(--tip-arrow-x, 50%);
+  margin-left: -5px;
+  width: 10px;
+  height: 10px;
+  background: var(--surface);
+  border: solid var(--border);
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+.info-tip-popup.below::after {
+  top: -6px;
+  bottom: auto;
+  border-width: 1px 0 0 1px;
+}
+@keyframes info-tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--tip-shift));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes info-tip-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(var(--tip-shift));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .info-tip-popup.open,
+  .info-tip-popup.closing {
+    animation: none;
+  }
 }

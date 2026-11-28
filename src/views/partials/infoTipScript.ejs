@@ -1,0 +1,116 @@
+<%# Shared tooltip for every .info-tip icon (partials/infoTip.ejs). Include once per page. %>
+<script>
+  // One fixed-position element shows the text of whichever info icon is
+  // hovered, focused or tapped. It lives on <body>, so no card can clip it,
+  // and it is kept inside the screen (an absolutely positioned tip would run
+  // off the edge of a narrow phone). Same idea as the info tips of Vexa Panel.
+  (function () {
+    var DELAY_MS = 500;         // wait before a tip opens (mouse / keyboard)
+    var DELAY_COMPACT_MS = 350; // shorter wait on phones, matching the 660px breakpoint
+    var GAP = 6;                // space between the icon's hit area and the tip
+    var MARGIN = 8;             // minimum distance from the screen edges
+    var timer = null;
+
+    function tipElement() {
+      var tip = document.getElementById('info-tip-popup');
+      if (!tip) {
+        tip = document.createElement('div');
+        tip.id = 'info-tip-popup';
+        tip.className = 'info-tip-popup';
+        tip.setAttribute('role', 'tooltip');
+        document.body.appendChild(tip);
+      }
+      return tip;
+    }
+
+    // Waits for the delay, then opens the tip. A new target restarts the wait
+    // and hideTip() cancels it.
+    function scheduleTip(target) {
+      clearTimeout(timer);
+      var compact = window.matchMedia('(max-width: 660px)').matches;
+      timer = setTimeout(function () {
+        if (target.isConnected) showTip(target);
+      }, compact ? DELAY_COMPACT_MS : DELAY_MS);
+    }
+
+    // Opens the tip first so it can be measured, then centers it on the icon,
+    // clamps it to the screen, puts it below the icon when it fits (else
+    // above) and points its arrow at the icon.
+    function showTip(target) {
+      var tip = tipElement();
+      var viewWidth = document.documentElement.clientWidth;
+      var viewHeight = document.documentElement.clientHeight;
+      tip.textContent = target.getAttribute('data-tip');
+      tip.style.maxWidth = Math.min(260, viewWidth - 2 * MARGIN) + 'px';
+      tip.classList.remove('closing');
+      tip.classList.add('open');
+
+      var rect = target.getBoundingClientRect();
+      var width = tip.offsetWidth;
+      var height = tip.offsetHeight;
+      var fitsBelow = rect.bottom + GAP + height + MARGIN <= viewHeight;
+      var fitsAbove = rect.top - GAP - height >= MARGIN;
+      var below = fitsBelow || !fitsAbove;
+      var center = rect.left + rect.width / 2;
+      var maxLeft = Math.max(MARGIN, viewWidth - width - MARGIN);
+      var left = Math.min(Math.max(center - width / 2, MARGIN), maxLeft);
+
+      tip.style.left = left + 'px';
+      tip.style.top = (below ? rect.bottom + GAP : rect.top - height - GAP) + 'px';
+      tip.style.setProperty('--tip-arrow-x', Math.min(Math.max(center - left, 14), Math.max(width - 14, 14)) + 'px');
+      tip.classList.toggle('below', below);
+    }
+
+    // Plays the exit animation, or hides at once when animations are off. A
+    // tip that is not open is left alone, because this also runs on every
+    // scroll event.
+    function hideTip() {
+      clearTimeout(timer);
+      var tip = document.getElementById('info-tip-popup');
+      if (!tip || !tip.classList.contains('open')) return;
+      tip.classList.remove('open');
+      tip.classList.add('closing');
+      if (getComputedStyle(tip).animationName === 'none') {
+        tip.classList.remove('closing', 'below');
+        return;
+      }
+      function finish(e) {
+        if (e.target !== tip) return;
+        tip.removeEventListener('animationend', finish);
+        // Skipped when a tip opened again meanwhile (showTip removed .closing).
+        if (tip.classList.contains('closing')) tip.classList.remove('closing', 'below');
+      }
+      tip.addEventListener('animationend', finish);
+    }
+
+    function tipTargetOf(e) {
+      return e.target instanceof Element ? e.target.closest('.info-tip') : null;
+    }
+
+    document.addEventListener('mouseover', function (e) {
+      var target = tipTargetOf(e);
+      if (target && !target.contains(e.relatedTarget)) scheduleTip(target);
+    });
+    document.addEventListener('mouseout', function (e) {
+      var target = tipTargetOf(e);
+      if (target && !target.contains(e.relatedTarget)) hideTip();
+    });
+    // Keyboard focus opens it; a mouse-click focus does not. A touch screen has
+    // no hover, so there a tap (which focuses the icon) opens it.
+    document.addEventListener('focusin', function (e) {
+      var target = tipTargetOf(e);
+      if (target && (target.matches(':focus-visible') || window.matchMedia('(hover: none)').matches)) scheduleTip(target);
+    });
+    document.addEventListener('focusout', function (e) {
+      if (tipTargetOf(e)) hideTip();
+    });
+    // A scroll (capture: scroll does not bubble), a resize, any press and
+    // Escape close it, so it never stays on screen after its icon moved.
+    window.addEventListener('scroll', hideTip, true);
+    window.addEventListener('resize', hideTip);
+    document.addEventListener('pointerdown', hideTip, true);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') hideTip();
+    });
+  })();
+</script>

@@ -20,7 +20,7 @@
 
   <div class="card">
     <label class="sub-header-row">
-      <span>Subscription URL</span>
+      <span>Subscription URL<%- include('partials/infoTip', { text: 'Add this one link to your client app (v2rayNG, Hiddify and others). The app loads every available server from it, and refreshing it picks up changes. Open it in a browser to see a status page.' }) %></span>
       <% if (location.iso2) { %>
         <img class="location-flag" src="https://flagcdn.com/<%= location.iso2 %>.svg" width="20" alt="<%= location.name %> flag" style="display:block; border-radius:2px; flex-shrink:0; height:auto;">
       <% } else { %>
@@ -38,9 +38,18 @@
     <form method="POST" action="/panel/settings/advanced" id="advancedForm">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
-      <h3 style="margin-bottom:8px;">Modes</h3>
+      <h3 style="margin-bottom:8px;">Modes<%- include('partials/infoTip', { text: 'Choose which kinds of connections are offered to client apps. Each group needs at least one option turned on. Changing a mode restarts the proxy engine, and clients must refresh the subscription.' }) %></h3>
+      <%
+        // Short explanation per Modes group, shown behind its info (i) icon.
+        const modeTips = {
+          protocol: 'The proxy protocol of each connection. Turn one off if your client app does not support it.',
+          transport: 'How traffic travels over the HTTPS connection. Each enabled option adds its own links, so turn off the ones your client app does not support.',
+          alpn: 'The HTTP version the client announces when it connects. Each enabled value adds its own set of links. Combinations known not to connect are left out automatically.',
+          fingerprint: 'The browser the client pretends to be during the TLS handshake, so its traffic looks like that browser. Each enabled value adds its own set of links.',
+        };
+      %>
       <% Object.entries(modeDimensions).forEach(([dimension, values]) => { %>
-        <label style="text-transform: capitalize;"><%= dimension %></label>
+        <label style="text-transform: capitalize;"><%= dimension %><% if (modeTips[dimension]) { %><%- include('partials/infoTip', { text: modeTips[dimension] }) %><% } %></label>
         <div class="mode-grid">
           <% values.forEach((value) => { %>
             <label class="mode-toggle<%= modeState[dimension][value] ? ' selected' : '' %>">
@@ -53,7 +62,7 @@
 
       <hr class="section-divider">
 
-      <h3 style="margin-bottom:8px;">Time &amp; usage limits</h3>
+      <h3 style="margin-bottom:8px;">Time &amp; usage limits<%- include('partials/infoTip', { text: 'Optional limits for the whole subscription. When the end date passes or the usage cap is used up, the proxy stops serving until you raise the limit or reset usage. No end date or an empty usage field means unlimited. Usage counts upload and download together and updates about every 30 seconds.' }) %></h3>
       <div class="form-row">
         <div style="flex:1; min-width:140px;">
           <label>End date</label>
@@ -78,7 +87,7 @@
 
       <hr class="section-divider">
 
-      <h3 style="margin-bottom:8px;">Advanced options</h3>
+      <h3 style="margin-bottom:8px;">Advanced options<%- include('partials/infoTip', { text: 'Simplified config names shows short server names like VLESS - 01 in client apps instead of the full name. Only the names change; the connections stay the same.' }) %></h3>
       <div class="mode-grid">
         <label class="mode-toggle<%= simpleRemarks ? ' selected' : '' %>">
           <input type="checkbox" name="simple_remarks" <%= simpleRemarks ? 'checked' : '' %>>
@@ -91,8 +100,7 @@
 
     <hr class="section-divider">
 
-    <h3 style="margin-bottom:8px;">Rotate links</h3>
-    <p class="muted" style="margin:0 0 12px;">Replaces the path and credentials of every endpoint. Old links stop working until each client refreshes the subscription.</p>
+    <h3 style="margin-bottom:8px;">Rotate links<%- include('partials/infoTip', { text: 'Use this when a link is blocked or has leaked. Every endpoint gets a new path and new credentials, so old links and saved client configs stop working until each client refreshes the subscription. The subscription URL, usage and limits stay the same, and the proxy engine restarts briefly. It does not change the server IP or domain, so it will not help if those are blocked.' }) %></h3>
     <button type="button" class="btn btn-danger btn-block" onclick="openRotateModal()">Rotate links</button>
   </div>
 </div>
@@ -156,6 +164,7 @@
 </div>
 
 <%- include('partials/qrModal') %>
+<%- include('partials/infoTipScript') %>
 
 <div class="modal-backdrop" id="calendar-modal" onclick="if(event.target===this) closeCalendar()">
   <div class="modal-box calendar-box">
@@ -445,4 +454,5 @@
       });
   });
 </script>
+<%- include('partials/modalScript') %>
 <%- include('partials/footer') %>
