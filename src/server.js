@@ -56,7 +56,9 @@ const { getLimits, setLimits, getUsageSummary, buildUserinfoHeader } = require('
 const { getSimpleRemarks, setSimpleRemarks } = require('./advancedOptions');
 const limitEnforcer = require('./limitEnforcer');
 
-const SUBSCRIPTION_NAME = 'Solo-Panel';
+// Subscription title shown in client apps (Profile-Title) and used as the
+// Clash/sing-box selector name: "Solo Panel - <version>".
+const SUBSCRIPTION_NAME = `Solo Panel - ${APP_VERSION}`;
 
 // The public host clients connect to. Uses whichever domain the
 // request actually came in on (Railway's or a custom PUBLIC_DOMAIN),
@@ -164,7 +166,7 @@ function sendRawSubscription(req, res, format = 'base64') {
   res.set('Subscription-Userinfo', buildUserinfoHeader({ uploadBytes: upload, downloadBytes: download }));
 
   // Name shown for the subscription in clients that read this header
-  // (Hiddify, Happ, v2rayN, etc.), so it imports as "Solo-Panel".
+  // (Hiddify, Happ, v2rayN, etc.), so it imports as "Solo Panel - <version>".
   res.set('Profile-Title', SUBSCRIPTION_NAME);
 
   // Clash-family apps get a Mihomo YAML profile of the same entries; the
