@@ -42,7 +42,9 @@ function clashFingerprint(fingerprint) {
 
 // Converts one link entry (see xray/links.js) into a Mihomo proxy
 // object. Returns null for a combo Mihomo cannot connect with (xhttp is
-// VLESS-only there).
+// VLESS-only and h2-only there, per the Mihomo transport docs).
+// Field names follow wiki.metacubex.one: `servername` for VLESS, `sni` for
+// Trojan.
 function clashProxyFromEntry(entry) {
   const proxy = {
     name: entry.remark,
@@ -51,7 +53,6 @@ function clashProxyFromEntry(entry) {
     port: entry.port,
     udp: true,
     tls: true,
-    servername: entry.host,
     'client-fingerprint': clashFingerprint(entry.fingerprint),
     alpn: [entry.alpn],
     'skip-cert-verify': false,
@@ -60,8 +61,10 @@ function clashProxyFromEntry(entry) {
   if (entry.protocol === 'vless') {
     proxy.uuid = entry.secret;
     proxy.encryption = '';
+    proxy.servername = entry.host;
   } else {
     proxy.password = entry.secret;
+    proxy.sni = entry.host;
   }
 
   if (entry.transport === 'ws' || entry.transport === 'httpupgrade') {
@@ -69,7 +72,7 @@ function clashProxyFromEntry(entry) {
     proxy.network = 'ws';
     proxy['ws-opts'] = { path: entry.path, headers: { Host: entry.host } };
     if (entry.transport === 'httpupgrade') proxy['ws-opts']['v2ray-http-upgrade'] = true;
-  } else if (entry.transport === 'xhttp' && entry.protocol === 'vless') {
+  } else if (entry.transport === 'xhttp' && entry.protocol === 'vless' && entry.alpn === 'h2') {
     proxy.network = 'xhttp';
     proxy['xhttp-opts'] = { path: entry.path, host: entry.host, mode: 'auto' };
   } else {
@@ -168,9 +171,13 @@ function singboxOutboundFromEntry(entry) {
   return outbound;
 }
 
-// Full sing-box client profile for the given link entries: every
-// outbound, a urltest "Auto" group, a manual selector, and route.final
-// pointing at the selector. Inbounds are left to the sing-box app.
+// Full sing-box client profile for the given link entries: a tun inbound,
+// a local DNS server, the sniff and hijack-dns route rules, every outbound,
+// a urltest "Auto" group, a manual selector, and route.final pointing at
+// the selector. The tun/DNS/route parts follow the official client example
+// (sing-box.sagernet.org/manual/proxy/client/) and need sing-box 1.12.0+
+// (DNS server format, default_domain_resolver). auto_detect_interface is
+// left out: the docs say it is not supported on Android.
 function buildSingboxSubscription(entries, profileName) {
   const usedTags = new Set(['Auto', profileName, 'direct']);
   const outbounds = [];
@@ -193,8 +200,16 @@ function buildSingboxSubscription(entries, profileName) {
 
   const config = {
     log: { level: 'warn' },
+    dns: { servers: [{ type: 'local', tag: 'local' }] },
+    inbounds: [
+      { type: 'tun', tag: 'tun-in', address: ['172.19.0.1/30'], auto_route: true, strict_route: true },
+    ],
     outbounds: [...groups, ...outbounds, { type: 'direct', tag: 'direct' }],
-    route: { final: profileName },
+    route: {
+      rules: [{ action: 'sniff' }, { protocol: 'dns', action: 'hijack-dns' }],
+      final: profileName,
+      default_domain_resolver: 'local',
+    },
   };
   return `${JSON.stringify(config, null, 2)}\n`;
 }
