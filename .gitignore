@@ -1,7 +1,13 @@
 node_modules/
+package-lock.json
 data/
 *.db
 *.db-journal
 .env
 bin/
 docs/
+*.delete
+# Local-only design preview (never published)
+/index.html
+/preview.bat
+/.preview-cache/
