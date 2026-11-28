@@ -85,6 +85,18 @@
           Simplified config names
         </label>
       </div>
+      <% presetGroups.forEach((group) => { %>
+        <label><%= group.title %></label>
+        <div class="mode-grid">
+          <% presetRules.filter((preset) => preset.group === group.id).forEach((preset) => { %>
+            <label class="mode-toggle<%= presetState[preset.id] ? ' selected' : '' %>">
+              <input type="checkbox" name="preset_<%= preset.id %>" <%= presetState[preset.id] ? 'checked' : '' %>>
+              <%= preset.label %>
+            </label>
+          <% }) %>
+        </div>
+      <% }) %>
+      <p class="muted" style="margin:8px 0 0;">Preset rules apply to Clash and sing-box profiles only.</p>
 
       <button type="submit" id="applyBtn" class="btn btn-apply btn-block" style="margin-top:16px;" disabled>Apply Changes</button>
     </form>

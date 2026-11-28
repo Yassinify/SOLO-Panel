@@ -54,6 +54,7 @@ const { formatBytes, formatGbOrMb, formatUsagePair, QR_ICON_SVG, currentRegion, 
 const { MODE_DIMENSIONS, getModeState, setModeState, isRowEnabled, emptyDimensions, labelForMode, getEnabledAlpnValues, getEnabledFingerprints } = require('./modes');
 const { getLimits, setLimits, getUsageSummary, buildUserinfoHeader } = require('./subscriptionLimits');
 const { getSimpleRemarks, setSimpleRemarks } = require('./advancedOptions');
+const { PRESET_GROUPS, PRESET_RULES, getPresetState, setPresetState, getEnabledPresets } = require('./presetRules');
 const limitEnforcer = require('./limitEnforcer');
 
 // Subscription title shown in client apps (Profile-Title) and used as the
@@ -172,11 +173,11 @@ function sendRawSubscription(req, res, format = 'base64') {
   // Clash-family apps get a Mihomo YAML profile of the same entries; the
   // usage info entries below are skipped (they read the header above).
   if (format === 'clash') {
-    return res.type('text/yaml').send(buildClashSubscription(entries, SUBSCRIPTION_NAME));
+    return res.type('text/yaml').send(buildClashSubscription(entries, SUBSCRIPTION_NAME, getEnabledPresets()));
   }
   // sing-box apps get a sing-box JSON profile (XHTTP entries are left out).
   if (format === 'singbox') {
-    return res.type('application/json').send(buildSingboxSubscription(entries, SUBSCRIPTION_NAME));
+    return res.type('application/json').send(buildSingboxSubscription(entries, SUBSCRIPTION_NAME, getEnabledPresets()));
   }
   const links = entries.map(toUri);
 
@@ -373,6 +374,9 @@ app.get('/panel', requireAuth, (req, res) => {
     todayDate: todayDateString(),
     limitUsageGB: limits.usageGB === null ? '' : limits.usageGB,
     simpleRemarks: getSimpleRemarks(),
+    presetGroups: PRESET_GROUPS,
+    presetRules: PRESET_RULES,
+    presetState: getPresetState(),
     daysLeftText: usageSummary.unlimitedDays ? 'Unlimited' : `${usageSummary.daysLeft} Days`,
     usageLeftText: usageSummary.unlimitedUsage ? `${formatBytes(usageSummary.usageUsedBytes)} / Unlimited` : formatBytes(usageSummary.usageLeftBytes),
     dataDirWarning,
@@ -405,6 +409,14 @@ app.post('/panel/settings/advanced', requireAuth, requireCsrf, async (req, res) 
   setModeState(newState);
   setLimits({ days: daysFromEndDate(req.body.end_date), usageGB: req.body.usage_gb });
   setSimpleRemarks(req.body.simple_remarks === 'on');
+
+  // Preset rules only change the Clash/sing-box profiles clients fetch, so
+  // they never need a core restart.
+  const newPresetState = {};
+  for (const preset of PRESET_RULES) {
+    newPresetState[preset.id] = req.body[`preset_${preset.id}`] === 'on';
+  }
+  setPresetState(newPresetState);
 
   if (modesChanged) {
     await inbounds.reloadCores(); // only restart cores when a mode actually changed

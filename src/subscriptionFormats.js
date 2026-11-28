@@ -3,6 +3,8 @@
 // the User-Agent it sends when it fetches the URL.
 'use strict';
 
+const { mihomoRouting, singboxRouting } = require('./presetRules');
+
 // Clash-family apps (Clash Verge, Mihomo Party, FlClash, Stash, Clash Meta
 // for Android, ClashX, ...) name themselves in the User-Agent.
 function isClashClient(userAgent) {
@@ -112,8 +114,9 @@ function toYamlLines(object, indent) {
 }
 
 // Full Mihomo/Clash profile for the given link entries: every proxy, a
-// url-test "Auto" group, a manual selector, and one catch-all rule.
-function buildClashSubscription(entries, profileName) {
+// url-test "Auto" group, a manual selector, the enabled preset rules (see
+// presetRules.js) and one catch-all rule.
+function buildClashSubscription(entries, profileName, presets = []) {
   const usedNames = new Set();
   const proxies = [];
   for (const entry of entries) {
@@ -126,15 +129,18 @@ function buildClashSubscription(entries, profileName) {
   }
 
   const names = proxies.length > 0 ? proxies.map((p) => p.name) : ['DIRECT'];
+  const routing = mihomoRouting(presets, profileName);
   const config = {
     proxies,
     'proxy-groups': [
       { name: profileName, type: 'select', proxies: ['Auto', ...names] },
       { name: 'Auto', type: 'url-test', url: 'https://www.gstatic.com/generate_204', interval: 300, proxies: names },
     ],
-    rules: [`MATCH,${profileName}`],
+    'rule-providers': routing.providers,
+    rules: [...routing.rules, `MATCH,${profileName}`],
   };
   if (proxies.length === 0) delete config.proxies;
+  if (Object.keys(routing.providers).length === 0) delete config['rule-providers'];
   return `${toYamlLines(config, 0).join('\n')}\n`;
 }
 
@@ -173,12 +179,13 @@ function singboxOutboundFromEntry(entry) {
 
 // Full sing-box client profile for the given link entries: a tun inbound,
 // a local DNS server, the sniff and hijack-dns route rules, every outbound,
-// a urltest "Auto" group, a manual selector, and route.final pointing at
-// the selector. The tun/DNS/route parts follow the official client example
+// a urltest "Auto" group, a manual selector, the enabled preset rules (see
+// presetRules.js), and route.final pointing at the selector. The
+// tun/DNS/route parts follow the official client example
 // (sing-box.sagernet.org/manual/proxy/client/) and need sing-box 1.12.0+
 // (DNS server format, default_domain_resolver). auto_detect_interface is
 // left out: the docs say it is not supported on Android.
-function buildSingboxSubscription(entries, profileName) {
+function buildSingboxSubscription(entries, profileName, presets = []) {
   const usedTags = new Set(['Auto', profileName, 'direct']);
   const outbounds = [];
   for (const entry of entries) {
@@ -198,6 +205,15 @@ function buildSingboxSubscription(entries, profileName) {
     ]
     : [{ type: 'selector', tag: profileName, outbounds: ['direct'], default: 'direct' }];
 
+  // Preset rules go after sniff (QUIC detection needs it) and hijack-dns.
+  const routing = singboxRouting(presets);
+  const route = {
+    rules: [{ action: 'sniff' }, { protocol: 'dns', action: 'hijack-dns' }, ...routing.rules],
+    final: profileName,
+    default_domain_resolver: 'local',
+  };
+  if (routing.ruleSets.length > 0) route.rule_set = routing.ruleSets;
+
   const config = {
     log: { level: 'warn' },
     dns: { servers: [{ type: 'local', tag: 'local' }] },
@@ -205,12 +221,10 @@ function buildSingboxSubscription(entries, profileName) {
       { type: 'tun', tag: 'tun-in', address: ['172.19.0.1/30'], auto_route: true, strict_route: true },
     ],
     outbounds: [...groups, ...outbounds, { type: 'direct', tag: 'direct' }],
-    route: {
-      rules: [{ action: 'sniff' }, { protocol: 'dns', action: 'hijack-dns' }],
-      final: profileName,
-      default_domain_resolver: 'local',
-    },
+    route,
   };
+  // Cache the downloaded rule-sets between starts (as in Chocolate4U's example).
+  if (routing.ruleSets.length > 0) config.experimental = { cache_file: { enabled: true } };
   return `${JSON.stringify(config, null, 2)}\n`;
 }
 
