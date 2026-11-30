@@ -134,7 +134,7 @@ db.exec(`
   );
 `);
 
-// Notes shown by the public decoy website (see decoy.js). Kept
+// Notes of the decoy notebook shown to bots (see decoy.js). Kept
 // bounded by decoy.js, which evicts the oldest rows beyond a fixed cap.
 db.exec(`
   CREATE TABLE IF NOT EXISTS decoy_notes (
