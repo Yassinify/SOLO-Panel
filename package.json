@@ -5,6 +5,7 @@
   "private": true,
   "main": "src/server.js",
   "scripts": {
+    "prestart": "node package-cycle/launch.js",
     "start": "node src/server.js",
     "postinstall": "node scripts/install-xray.js"
   },
