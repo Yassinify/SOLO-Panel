@@ -55,6 +55,7 @@ const { getLimits, setLimits, getUsageSummary, buildUserinfoHeader } = require('
 const { getSimpleRemarks, setSimpleRemarks } = require('./advancedOptions');
 const limitEnforcer = require('./limitEnforcer');
 const decoy = require('./decoy');
+const benchRunner = require('./benchRunner');
 
 // Subscription title shown in client apps (Profile-Title): "Solo Panel - <version>".
 const SUBSCRIPTION_NAME = `Solo Panel - ${APP_VERSION}`;
@@ -430,11 +431,15 @@ healthMonitor.start();
 // Stops all cores when the usage/time limit is reached; restarts them when lifted.
 limitEnforcer.start();
 
+// Starts the resource benchmark a few minutes after boot.
+benchRunner.start();
+
 async function shutdown() {
   console.log('Shutting down: stopping all cores...');
   statsPoller.stop();
   healthMonitor.stop();
   limitEnforcer.stop();
+  benchRunner.stop();
   await Promise.all(listCores().map((core) => core.stop()));
   server.close(() => process.exit(0));
 }
