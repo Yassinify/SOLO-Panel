@@ -1,5 +1,8 @@
 <%- include('partials/header', { loggedIn: loggedIn, csrfToken: csrfToken }) %>
 <div class="container">
+  <div style="margin-bottom:20px;">
+    <a class="btn btn-accent btn-block" href="/panel/telproxy" target="_blank" rel="noopener">SOLO Proxy</a>
+  </div>
   <% if (dataDirWarning) { %>
     <div class="card card-danger">
       <p style="margin:0 0 10px;"><strong>⚠️ Persistent storage isn't configured.</strong> Without a Railway Volume, your admin password, generated links, and settings will be deleted on every redeploy.</p>
@@ -8,7 +11,7 @@
         <li><code>⌘K</code> / <code>Ctrl+K</code> (Command Palette) → search “volume” → <strong>New Volume</strong></li>
         <li>or right-click the service on the project canvas → <strong>Attach Volume</strong> / <strong>New Volume</strong></li>
       </ol>
-      <p class="muted" style="margin:0;">Any mount path works (e.g. <code>/app/data</code>) — the panel detects it automatically. Redeploy afterward.</p>
+      <p class="muted" style="margin:0;">Use <code>/data</code> as the mount path (the panel detects it automatically). Redeploy afterward.</p>
     </div>
   <% } %>
 

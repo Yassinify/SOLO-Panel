@@ -8,6 +8,5 @@ bin/
 docs/
 *.delete
 # Local-only design preview (never published)
-/index.html
 /preview.bat
 /.preview-cache/

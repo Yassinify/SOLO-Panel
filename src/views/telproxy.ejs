@@ -1,0 +1,182 @@
+<%# Admin page of the Telegram proxy (merged SOLO Proxy), opened in a new tab from the dashboard. The header is rendered without the account menu, because its Change Password popup lives in dashboard.ejs. %>
+<%- include('partials/header', { loggedIn: false }) %>
+<%
+  // One tooltip for the Protocol card: how it works plus a hint per protocol.
+  const protocolTip = 'Only one protocol runs at a time. Applying turns the proxy on and disconnects everyone who is connected. '
+    + modes.map((m) => labels[m] + ': ' + hints[m]).join(' ');
+%>
+<div class="container">
+  <div class="page-header">
+    <h1 style="margin-bottom:0;">SOLO Proxy</h1>
+    <a class="btn" href="/panel">Back to panel</a>
+  </div>
+
+  <% if (flash) { %>
+    <div class="card<%= flash.type === 'error' ? ' card-danger' : '' %>">
+      <p style="margin:0;"><%= flash.message %></p>
+    </div>
+  <% } %>
+
+  <div class="card">
+    <div class="field-label-row" style="margin-bottom:12px;">
+      <h2 style="margin:0;">Connection</h2>
+      <span class="health-badge <%= active.enabled ? 'health-healthy' : 'health-unavailable' %>"><%= active.enabled ? 'Active' : 'Disabled' %> &middot; <%= labels[active.mode] %></span>
+    </div>
+
+    <% if (active.tcpMissing) { %>
+      <p class="error"><strong>No Railway TCP Proxy found.</strong> In Railway open this service, go to Settings &rarr; Networking &rarr; TCP Proxy and add it with application port <code><%= proxyPort %></code>, then redeploy. Attaching a TCP Proxy has caused a 502 on the main domain before, so check the site afterwards.</p>
+    <% } %>
+
+    <% if (active.link) { %>
+      <div class="link-box">
+        <code id="tg-link" tabindex="0" role="button" aria-label="Copy link to clipboard" title="Click to copy" onclick="copyLink('tg-link')"><%= active.link %></code>
+        <button type="button" class="btn btn-small qr-icon-btn" title="Show QR" aria-label="Show QR code for the proxy link" onclick="showQr('tg-link')"><%- qrIconSvg %></button>
+      </div>
+      <p style="margin:12px 0 0;"><a class="btn btn-accent" href="<%= active.link %>">Open in Telegram</a></p>
+    <% } %>
+
+    <div style="margin-top:16px;">
+      <% active.fields.forEach(function (f, i) { %>
+        <div class="detail-row">
+          <div class="detail-label"><%= f.label %></div>
+          <div class="detail-value"><code id="tg-field-<%= i %>" tabindex="0" role="button" aria-label="Copy <%= f.label %> to clipboard" title="Click to copy" style="word-break:break-all;" onclick="copyLink('tg-field-<%= i %>')"><%= f.value %></code></div>
+        </div>
+      <% }) %>
+    </div>
+  </div>
+
+  <div class="card">
+    <form method="POST" action="/panel/telproxy/mode">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <h3 style="margin-bottom:8px;">Protocol<%- include('partials/infoTip', { text: protocolTip }) %></h3>
+      <select name="mode" aria-label="Active protocol">
+        <% modes.forEach(function (m) { %>
+          <option value="<%= m %>"<%= settings.mode === m ? ' selected' : '' %>><%= labels[m] %></option>
+        <% }) %>
+      </select>
+      <button type="submit" class="btn btn-apply btn-block" style="margin-top:16px;">Apply</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <form method="POST" action="/panel/telproxy/secret">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <h3 style="margin-bottom:8px;">Secret<%- include('partials/infoTip', { text: 'Used by the Web proxy and MTProto. Exactly 32 hexadecimal characters (0-9, a-f). Changing it invalidates every existing link and disconnects everyone.' }) %></h3>
+      <input type="text" name="secret" value="<%= settings.secret %>" maxlength="32" spellcheck="false" autocomplete="off" aria-label="Secret">
+      <div class="form-row" style="margin-top:16px;">
+        <button type="submit" name="action" value="save" class="btn btn-apply">Save</button>
+        <button type="submit" name="action" value="regenerate" class="btn" data-confirm="Generate a new random secret? Existing links stop working and everyone is disconnected.">Regenerate</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <form method="POST" action="/panel/telproxy/credentials">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <h3 style="margin-bottom:8px;">Username and password<%- include('partials/infoTip', { text: 'Used by SOCKS5 only. Letters, digits and . _ ~ - are allowed, up to 64 characters each. Changing them disconnects everyone.' }) %></h3>
+      <div class="form-row" style="align-items:flex-start;">
+        <div style="flex:1; min-width:140px;">
+          <label for="tg-user" style="margin-top:0;">Username</label>
+          <input type="text" id="tg-user" name="user" value="<%= settings.proxyUser %>" maxlength="64" spellcheck="false" autocomplete="off">
+        </div>
+        <div style="flex:1; min-width:140px;">
+          <label for="tg-pass" style="margin-top:0;">Password</label>
+          <input type="text" id="tg-pass" name="pass" value="<%= settings.proxyPass %>" maxlength="64" spellcheck="false" autocomplete="off">
+        </div>
+      </div>
+      <div class="form-row" style="margin-top:16px;">
+        <button type="submit" name="action" value="save" class="btn btn-apply">Save</button>
+        <button type="submit" name="action" value="regenerate" class="btn" data-confirm="Generate a new random username and password? Existing logins stop working and everyone is disconnected.">Regenerate</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="field-label-row" style="margin-bottom:12px;">
+      <h2 style="margin:0;">Usage</h2>
+      <span class="health-badge health-healthy"><%= usage.live %> connected now</span>
+    </div>
+    <% modes.forEach(function (m) { %>
+      <div class="detail-row">
+        <div class="detail-label"><%= labels[m] %></div>
+        <div class="detail-value">&uarr; <%= formatBytes(usage.modes[m].up) %> &nbsp; &darr; <%= formatBytes(usage.modes[m].down) %> &nbsp; <%= usage.modes[m].connections %> connections</div>
+      </div>
+    <% }) %>
+    <div class="detail-row">
+      <div class="detail-label"><strong>Total</strong></div>
+      <div class="detail-value"><strong>&uarr; <%= formatBytes(usage.total.up) %> &nbsp; &darr; <%= formatBytes(usage.total.down) %> &nbsp; <%= usage.total.connections %> connections</strong></div>
+    </div>
+    <p class="muted" style="margin:12px 0 0;">Numbers are from the moment this page loaded; reload to refresh.</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-bottom:12px;">Clients<%- include('partials/infoTip', { text: 'Usage per client IP address, heaviest first. Up to 500 addresses are kept. Behind the Railway TCP Proxy the address may be Railway\u2019s, not the client\u2019s.' }) %></h2>
+    <% usage.clients.forEach(function (c) { %>
+      <div class="detail-row">
+        <div class="detail-label"><%= c.country || '-' %></div>
+        <div class="detail-value"><code style="word-break:break-all;"><%= c.ip %></code><br><span class="muted">&uarr; <%= formatBytes(c.up) %> &nbsp; &darr; <%= formatBytes(c.down) %> &nbsp; <%= c.connections %> connections</span></div>
+      </div>
+    <% }) %>
+    <% if (!usage.clients.length) { %>
+      <p class="muted" style="margin:0;">No clients yet.</p>
+    <% } %>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="tg-confirm-modal" onclick="if(event.target===this) closeTgConfirm()">
+  <div class="modal-box">
+    <h3>Are you sure?</h3>
+    <p class="muted" id="tg-confirm-text"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-tertiary" onclick="closeTgConfirm()">Cancel</button>
+      <button type="button" class="btn btn-danger" id="tg-confirm-ok">Continue</button>
+    </div>
+  </div>
+</div>
+
+<%- include('partials/qrModal') %>
+<%- include('partials/infoTipScript') %>
+
+<div class="toast" id="copy-toast" role="status" aria-live="polite">Copied to clipboard</div>
+<script>
+  function copyLink(elementId) {
+    const text = document.getElementById(elementId).textContent;
+    navigator.clipboard.writeText(text).then(function () {
+      const toast = document.getElementById('copy-toast');
+      toast.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1800);
+    });
+  }
+
+  // Keyboard support for the copyable elements (role="button").
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"]')) {
+      e.preventDefault();
+      e.target.click();
+    }
+  });
+
+  // Buttons with a data-confirm text ask first (Regenerate). The form is submitted from the
+  // popup's Continue button; requestSubmit(button) keeps the button's name/value in the form.
+  var tgPendingButton = null;
+  document.addEventListener('click', function (e) {
+    var button = e.target.closest('[data-confirm]');
+    if (!button) return;
+    e.preventDefault();
+    tgPendingButton = button;
+    document.getElementById('tg-confirm-text').textContent = button.getAttribute('data-confirm');
+    document.getElementById('tg-confirm-modal').classList.add('open');
+  });
+  function closeTgConfirm() {
+    document.getElementById('tg-confirm-modal').classList.remove('open');
+    tgPendingButton = null;
+  }
+  document.getElementById('tg-confirm-ok').addEventListener('click', function () {
+    var button = tgPendingButton;
+    closeTgConfirm();
+    if (button) button.form.requestSubmit(button);
+  });
+</script>
+<%- include('partials/modalScript') %>
+<%- include('partials/footer') %>

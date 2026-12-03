@@ -55,6 +55,23 @@ const { getLimits, setLimits, getUsageSummary, buildUserinfoHeader } = require('
 const { getSimpleRemarks, setSimpleRemarks } = require('./advancedOptions');
 const limitEnforcer = require('./limitEnforcer');
 const decoy = require('./decoy');
+const tgSettings = require('./telproxy/settings');
+const tgStats = require('./telproxy/stats');
+const tgRuntime = require('./telproxy/runtime');
+const tgRelay = require('./telproxy/web/relay');
+const { isBridge, sendBridge } = require('./telproxy/web/bridge');
+const { PATH: TG_PATH, MODES: TG_MODES, MODE_LABELS: TG_MODE_LABELS, MODE_HINTS: TG_MODE_HINTS, PROXY_PORT: TG_PROXY_PORT } = require('./telproxy/config');
+const { describeActive: describeTgProxy } = require('./telproxy/links');
+
+// True for a WebSocket upgrade addressed to the Telegram proxy relay. Never throws:
+// a malformed request URL must not crash the process from inside an event handler.
+function isTgRelayUpgrade(req) {
+  try {
+    return tgRelay.isRelayPath(req);
+  } catch {
+    return false;
+  }
+}
 
 // Subscription title shown in client apps (Profile-Title): "Solo Panel - <version>".
 const SUBSCRIPTION_NAME = `Solo Panel - ${APP_VERSION}`;
@@ -104,11 +121,24 @@ app.locals.appVersion = APP_VERSION;
 // express-session marks cookies secure correctly in production.
 app.set('trust proxy', 1);
 
+// Telegram proxy relay upgrades are taken here, before the Xray proxy below, which destroys
+// the socket of every upgrade path it does not know (so it is told to skip this one).
+server.on('upgrade', (req, socket, head) => {
+  if (isTgRelayUpgrade(req)) tgRelay.upgrade(req, socket, head);
+});
+
 // Must run before static/session/routes: forwards XHTTP requests to
 // the matching inbound's internal core process, bypassing the rest
 // of the middleware chain.
-const { xhttpMiddleware } = attachProxy(server, inbounds.listInbounds, internalPortForRow);
+const { xhttpMiddleware } = attachProxy(server, inbounds.listInbounds, internalPortForRow, isTgRelayUpgrade);
 app.use(xhttpMiddleware);
+
+// Bridge page of the Telegram web proxy: answered only in web mode for the exact path with a
+// valid capability; any other request to this path falls through to the normal routes.
+app.get(TG_PATH.bridge, (req, res, next) => {
+  if (tgSettings.isWebActive() && isBridge(req)) return sendBridge(req, res);
+  next();
+});
 
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.urlencoded({ extended: false }));
@@ -408,6 +438,71 @@ app.post('/panel/settings/rotate', requireAuth, requireCsrf, async (req, res) =>
   res.redirect('/panel');
 });
 
+// ----- Telegram proxy admin page (merged SOLO Proxy) -----
+
+// Stores a one-time message shown on the next render of the page.
+function tgFlash(req, type, message) {
+  req.session.tgFlash = { type, message };
+}
+
+app.get('/panel/telproxy', requireAuth, (req, res) => {
+  const flash = req.session.tgFlash || null;
+  delete req.session.tgFlash;
+  res.render('telproxy', {
+    csrfToken: getOrCreateCsrfToken(req),
+    flash,
+    settings: tgSettings.getSettings(),
+    modes: TG_MODES,
+    labels: TG_MODE_LABELS,
+    hints: TG_MODE_HINTS,
+    active: describeTgProxy(req.hostname),
+    proxyPort: TG_PROXY_PORT,
+    usage: tgStats.snapshot(),
+    formatBytes,
+    qrIconSvg: QR_ICON_SVG,
+  });
+});
+
+// Active protocol. Applying a protocol always turns the proxy on.
+app.post('/panel/telproxy/mode', requireAuth, requireCsrf, (req, res) => {
+  if (!TG_MODES.includes(req.body.mode)) {
+    tgFlash(req, 'error', 'Unknown protocol.');
+    return res.redirect('/panel/telproxy');
+  }
+  tgSettings.setMode(req.body.mode);
+  tgSettings.setEnabled(true);
+  tgRuntime.restart();
+  tgFlash(req, 'success', 'Proxy settings applied.');
+  res.redirect('/panel/telproxy');
+});
+
+// The restart drops every live connection, so none made with the old value lingers.
+app.post('/panel/telproxy/secret', requireAuth, requireCsrf, (req, res) => {
+  try {
+    if (req.body.action === 'regenerate') tgSettings.regenerateSecret();
+    else tgSettings.setSecret(req.body.secret);
+  } catch {
+    tgFlash(req, 'error', 'The secret must be exactly 32 hexadecimal characters (0-9, a-f).');
+    return res.redirect('/panel/telproxy');
+  }
+  tgRuntime.restart();
+  tgFlash(req, 'success', 'Secret updated. Old links no longer work.');
+  res.redirect('/panel/telproxy');
+});
+
+app.post('/panel/telproxy/credentials', requireAuth, requireCsrf, (req, res) => {
+  try {
+    if (req.body.action === 'regenerate') tgSettings.regenerateCredentials();
+    else tgSettings.setCredentials(String(req.body.user || ''), String(req.body.pass || ''));
+  } catch {
+    tgFlash(req, 'error', 'Username and password: 1-64 characters from A-Z a-z 0-9 . _ ~ -');
+    return res.redirect('/panel/telproxy');
+  }
+  tgRuntime.restart();
+  tgFlash(req, 'success', 'Username and password updated.');
+  res.redirect('/panel/telproxy');
+});
+
 server.listen(PORT, HOST, () => {
   console.log(`SOLO Panel listening on http://${HOST}:${PORT}`);
 });
@@ -430,11 +525,19 @@ healthMonitor.start();
 // Stops all cores when the usage/time limit is reached; restarts them when lifted.
 limitEnforcer.start();
 
+// Flushes the Telegram proxy usage counters to the database every 30s.
+tgStats.start();
+
+// Starts the Telegram proxy's raw TCP listener (MTProto / SOCKS5 modes) if one is selected.
+tgRuntime.apply();
+
 async function shutdown() {
   console.log('Shutting down: stopping all cores...');
   statsPoller.stop();
   healthMonitor.stop();
   limitEnforcer.stop();
+  tgStats.stop(); // final flush of the Telegram proxy usage counters
+  tgRuntime.stop(); // closes the TCP listener and every relay session
   await Promise.all(listCores().map((core) => core.stop()));
   server.close(() => process.exit(0));
 }
