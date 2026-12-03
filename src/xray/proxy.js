@@ -17,8 +17,11 @@ const net = require('net');
  *   port lookup (see src/cores/ports.js); takes the whole inbound row,
  *   not just its id, since the port range depends on which core
  *   serves that row.
+ * @param {(req: object) => boolean} [ignoreUpgrade] - optional. An upgrade
+ *   request for which this returns true belongs to another 'upgrade'
+ *   listener, so the socket is left untouched here.
  */
-function attachProxy(server, listInbounds, internalPortForRow) {
+function attachProxy(server, listInbounds, internalPortForRow, ignoreUpgrade) {
   function findInboundForPath(path) {
     return listInbounds().find((row) => row.path === path && row.transport !== 'xhttp')
       || null;
@@ -52,6 +55,7 @@ function attachProxy(server, listInbounds, internalPortForRow) {
   // matching internal xray-core inbound, replaying the original
   // request line/headers first since we already consumed them.
   server.on('upgrade', (req, clientSocket, head) => {
+    if (ignoreUpgrade && ignoreUpgrade(req)) return;
     const path = req.url.split('?')[0];
     const inbound = findInboundForPath(path);
     if (!inbound) {
