@@ -2,20 +2,20 @@
 // the plain connection fields.
 'use strict';
 
-const { PROXY_PORT, BASE_PATH } = require('./config');
+const { HTTP_PORT, BASE_PATH } = require('./config');
 const { getSettings } = require('./settings');
 const { linkSecret, webLinkSecret } = require('./tokens');
 
 const onRailway = Boolean(process.env.RAILWAY_PROJECT_ID);
 
-// Public address of the raw TCP listener, in this order: the Railway TCP Proxy variables,
+// Public address of the TCP modes, in this order: the Railway TCP Proxy variables,
 // the manual PUBLIC_TCP_HOST / PUBLIC_TCP_PORT variables (for when Railway does not provide
-// the first pair), otherwise this host and the local listener port (local development).
+// the first pair), otherwise this host and the panel's own port (local development).
 function tcpEndpoint(hostname) {
   const host = process.env.RAILWAY_TCP_PROXY_DOMAIN || process.env.PUBLIC_TCP_HOST;
   const port = process.env.RAILWAY_TCP_PROXY_PORT || process.env.PUBLIC_TCP_PORT;
   if (host && port) return { host, port, ready: true };
-  return { host: hostname, port: String(PROXY_PORT), ready: !onRailway };
+  return { host: hostname, port: String(HTTP_PORT), ready: !onRailway };
 }
 
 const query = (params) => new URLSearchParams(params).toString();

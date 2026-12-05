@@ -60,7 +60,8 @@ const tgStats = require('./telproxy/stats');
 const tgRuntime = require('./telproxy/runtime');
 const tgRelay = require('./telproxy/web/relay');
 const { isBridge, sendBridge } = require('./telproxy/web/bridge');
-const { PATH: TG_PATH, MODES: TG_MODES, MODE_LABELS: TG_MODE_LABELS, MODE_HINTS: TG_MODE_HINTS, PROXY_PORT: TG_PROXY_PORT } = require('./telproxy/config');
+const { HTTP_PORT, TCP_EXTRA_PORT, PATH: TG_PATH, MODES: TG_MODES, MODE_LABELS: TG_MODE_LABELS, MODE_HINTS: TG_MODE_HINTS } = require('./telproxy/config');
+const mux = require('./telproxy/mux');
 const { describeActive: describeTgProxy } = require('./telproxy/links');
 
 // True for a WebSocket upgrade addressed to the Telegram proxy relay. Never throws:
@@ -110,8 +111,14 @@ seedAdminFromEnv();
 const app = express();
 const server = http.createServer(app);
 
-const PORT = process.env.PORT || 3000;
+// The PORT variable, else 8080 (see telproxy/config.js).
+const PORT = HTTP_PORT;
 const HOST = '0.0.0.0';
+
+// The Telegram TCP modes (MTProto / SOCKS5) share this port: while one is active, connections that do not
+// start like an HTTP request are handed to it (see telproxy/mux.js). With none active nothing changes.
+const tgTcp = { activeMode: tgRuntime.activeMode, handle: tgRuntime.handleConnection };
+const toHttp = mux.attach(server, tgTcp);
 
 app.set('view engine', 'ejs');
 app.set('views', `${__dirname}/views`);
@@ -456,7 +463,6 @@ app.get('/panel/telproxy', requireAuth, (req, res) => {
     labels: TG_MODE_LABELS,
     hints: TG_MODE_HINTS,
     active: describeTgProxy(req.hostname),
-    proxyPort: TG_PROXY_PORT,
     usage: tgStats.snapshot(),
     formatBytes,
     qrIconSvg: QR_ICON_SVG,
@@ -505,7 +511,17 @@ app.post('/panel/telproxy/credentials', requireAuth, requireCsrf, (req, res) => 
 
 server.listen(PORT, HOST, () => {
   console.log(`SOLO Panel listening on http://${HOST}:${PORT}`);
+  // Boot diagnostic: the raw port variables, so a port mismatch is visible in the deploy log.
+  const rawEnv = (name) => (process.env[name] === undefined ? 'unset' : JSON.stringify(process.env[name]));
+  console.log(`Port diagnostic: PORT=${rawEnv('PORT')} RAILWAY_TCP_APPLICATION_PORT=${rawEnv('RAILWAY_TCP_APPLICATION_PORT')} PROXY_PORT=${rawEnv('PROXY_PORT')} HTTP_PORT=${HTTP_PORT} TCP_EXTRA_PORT=${TCP_EXTRA_PORT === null ? 'none' : TCP_EXTRA_PORT}`);
+  const tcpAppPort = Number(process.env.RAILWAY_TCP_APPLICATION_PORT);
+  if (tcpAppPort && tcpAppPort !== PORT) {
+    console.warn(`Warning: the TCP Proxy application port ${tcpAppPort} differs from the panel port ${PORT}. The panel listens on both; the domain's target port in Railway must be ${PORT}.`);
+  }
 });
+
+// The Railway TCP Proxy application port, when it differs from PORT, accepts the same connections.
+const tgExtraListener = TCP_EXTRA_PORT ? mux.listenExtra(TCP_EXTRA_PORT, HOST, tgTcp, toHttp) : null;
 
 // Remove leftover inbound rows from a core that no longer exists,
 // then seed the fixed set of auto-generated inbounds (no-op after
@@ -528,7 +544,7 @@ limitEnforcer.start();
 // Flushes the Telegram proxy usage counters to the database every 30s.
 tgStats.start();
 
-// Starts the Telegram proxy's raw TCP listener (MTProto / SOCKS5 modes) if one is selected.
+// Switches on the Telegram TCP modes (MTProto / SOCKS5) if one is selected.
 tgRuntime.apply();
 
 async function shutdown() {
@@ -537,7 +553,8 @@ async function shutdown() {
   healthMonitor.stop();
   limitEnforcer.stop();
   tgStats.stop(); // final flush of the Telegram proxy usage counters
-  tgRuntime.stop(); // closes the TCP listener and every relay session
+  tgRuntime.stop(); // drops every TCP-mode connection and relay session
+  if (tgExtraListener) tgExtraListener.close();
   await Promise.all(listCores().map((core) => core.stop()));
   server.close(() => process.exit(0));
 }

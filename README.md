@@ -56,6 +56,11 @@ password, settings and connections.
 Click your service → **Settings** → **Networking** → **Public Networking** →
 **Generate Domain**. You get an address like `your-app.up.railway.app`.
 
+If Railway asks which port the app uses, keep the port it suggests. If you have
+to type one, use the port in the deploy log line
+`SOLO Panel listening on http://0.0.0.0:<port>` (service → **Deployments** →
+**View logs**). The panel listens on that port.
+
 ### Step 6: Log in and change the password
 
 Type your address followed by `/login` into the browser, for example
@@ -69,22 +74,28 @@ no username). Bookmark this page, because the home page has no link to it.
 
 The web address from step 5 is enough for the **Web proxy** mode. The
 **MTProto** and **SOCKS5** modes also need a *TCP Proxy*: a second address that
-Railway creates for Telegram. Do step 5 first.
+Railway creates for Telegram. Do step 5 first. If you already added a TCP Proxy
+and **Generate Domain** is missing, delete the TCP Proxy, generate the domain,
+then add the TCP Proxy again.
+
+You can type any port in the TCP Proxy. The panel shares its own port with the
+Telegram proxy and listens on the TCP Proxy port automatically after the redeploy.
 
 1. In Railway, click your service → **Settings** → **Networking**.
 2. Click **TCP Proxy**.
-3. Type `8443` as the port and confirm.
+3. Type a port, for example `8443`, and confirm.
 4. Railway shows a new address, like `name.proxy.rlwy.net:12345`. The number at
-   the end is chosen by Railway and is normally not `8443`.
+   the end is chosen by Railway and is normally not the port you typed.
 5. If Railway shows a **Deploy** button, click it. Otherwise redeploy the
    service, and wait for success.
 6. Open your panel → **SOLO Proxy**, choose **MTProto** or **SOCKS5** under
    **Protocol** and apply.
 7. Add the link shown on that page to Telegram.
 
-> ⚠️ A TCP Proxy has once caused error 502 on the web address in this project.
-> Check that your panel still opens. If it does not, delete the TCP Proxy and
-> redeploy.
+> If the web address shows error 502 after you add the TCP Proxy, open
+> **Settings** → **Networking**, click your domain and make sure its port is the
+> same as the port in the deploy log line
+> `SOLO Panel listening on http://0.0.0.0:<port>`.
 
 Done. Now continue with **Connect**.
 
@@ -114,7 +125,7 @@ One mode runs at a time:
 | Mode | Extra setup |
 | ---- | ----------- |
 | **Web proxy** (default) | None. Needs a Telegram app that supports web proxy links. |
-| **MTProto**, **SOCKS5** | Railway **TCP Proxy** on port `8443` (install step 7). |
+| **MTProto**, **SOCKS5** | Railway **TCP Proxy**, any port (install step 7). |
 
 VPN limits do not apply to the Telegram proxy.
 
