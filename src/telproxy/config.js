@@ -1,9 +1,16 @@
 // Shared constants of the Telegram proxy (merged from SOLO Proxy).
 'use strict';
 
-// Port of the raw TCP listener used by the MTProto and SOCKS5 modes.
-// On Railway, the service's TCP Proxy must point at this application port.
-const PROXY_PORT = Number(process.env.PROXY_PORT) || 8443;
+// Port of the panel's HTTP server (src/server.js): the PORT variable (Railway provides one), else 8080 for local runs.
+// The MTProto and SOCKS5 modes do not get a listener of their own on it: mux.js hands them the connections that are not
+// HTTP. Railway forum reports (not the official docs) say a TCP Proxy ties PORT to its application port, so two
+// listeners on one service could collide there.
+const HTTP_PORT = Number(process.env.PORT) || 8080;
+
+// Optional second port that accepts the same connections: the Railway TCP Proxy application port
+// (RAILWAY_TCP_APPLICATION_PORT, set by Railway), or PROXY_PORT for other hosts. Null when it is unset or equals HTTP_PORT.
+const extraPort = Number(process.env.RAILWAY_TCP_APPLICATION_PORT) || Number(process.env.PROXY_PORT) || null;
+const TCP_EXTRA_PORT = extraPort && extraPort !== HTTP_PORT ? extraPort : null;
 
 // Proxy modes. Exactly one is active at a time (chosen with radio buttons).
 const MODES = ['web', 'mtproto', 'socks5'];
@@ -59,7 +66,8 @@ const TELEGRAM_CIDRS = [
 const TELEGRAM_PORTS = [80, 443, 5222];
 
 module.exports = {
-  PROXY_PORT,
+  HTTP_PORT,
+  TCP_EXTRA_PORT,
   MODES,
   MODE_LABELS,
   MODE_HINTS,

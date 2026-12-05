@@ -24,7 +24,7 @@
     </div>
 
     <% if (active.tcpMissing) { %>
-      <p class="error"><strong>No Railway TCP Proxy found.</strong> In Railway open this service, go to Settings &rarr; Networking &rarr; TCP Proxy and add it with application port <code><%= proxyPort %></code>, then redeploy. Attaching a TCP Proxy has caused a 502 on the main domain before, so check the site afterwards.</p>
+      <p class="error"><strong>No Railway TCP Proxy found.</strong> In Railway open this service, go to Settings &rarr; Networking &rarr; TCP Proxy and add it with any application port (for example <code>8443</code>), then redeploy. The panel listens on that port by itself. If the main address shows a 502 afterwards, check the port of the domain under Settings &rarr; Networking.</p>
     <% } %>
 
     <% if (active.link) { %>
