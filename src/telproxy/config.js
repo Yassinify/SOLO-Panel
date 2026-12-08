@@ -13,16 +13,17 @@ const extraPort = Number(process.env.RAILWAY_TCP_APPLICATION_PORT) || Number(pro
 const TCP_EXTRA_PORT = extraPort && extraPort !== HTTP_PORT ? extraPort : null;
 
 // Proxy modes. Exactly one is active at a time (chosen with radio buttons).
+// MODE_LABELS and MODE_HINTS hold translation keys (see i18n/), not texts: the admin page translates them.
 const MODES = ['web', 'mtproto', 'socks5'];
 const MODE_LABELS = {
-  web: 'Web proxy',
-  mtproto: 'MTProto',
-  socks5: 'SOCKS5',
+  web: 'telproxy.mode.web',
+  mtproto: 'telproxy.mode.mtproto',
+  socks5: 'telproxy.mode.socks5',
 };
 const MODE_HINTS = {
-  web: 'HTTPS + WebSocket on the public domain. No TCP Proxy needed.',
-  mtproto: 'Raw TCP through the Railway TCP Proxy. Uses the secret.',
-  socks5: 'Raw TCP through the Railway TCP Proxy. Uses username and password.',
+  web: 'telproxy.hint.web',
+  mtproto: 'telproxy.hint.mtproto',
+  socks5: 'telproxy.hint.socks5',
 };
 const isTcpMode = (mode) => mode !== 'web';
 

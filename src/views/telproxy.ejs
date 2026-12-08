@@ -1,14 +1,9 @@
-<%# Admin page of the Telegram proxy (merged SOLO Proxy), opened in a new tab from the dashboard. The header is rendered without the account menu, because its Change Password popup lives in dashboard.ejs. %>
+<%# Admin page of the Telegram proxy, opened in a new tab from the dashboard. The header is rendered without the account menu, because its Change Password popup lives in dashboard.ejs. %>
 <%- include('partials/header', { loggedIn: false }) %>
-<%
-  // One tooltip for the Protocol card: how it works plus a hint per protocol.
-  const protocolTip = 'Only one protocol runs at a time. Applying turns the proxy on and disconnects everyone who is connected. '
-    + modes.map((m) => labels[m] + ': ' + hints[m]).join(' ');
-%>
 <div class="container">
   <div class="page-header">
-    <h1 style="margin-bottom:0;">SOLO Proxy</h1>
-    <a class="btn" href="/panel">Back to panel</a>
+    <h1 style="margin-bottom:0;"><%= t('telproxy.title') %></h1>
+    <a class="btn" href="/panel"><%= t('telproxy.back') %></a>
   </div>
 
   <% if (flash) { %>
@@ -19,27 +14,30 @@
 
   <div class="card">
     <div class="field-label-row" style="margin-bottom:12px;">
-      <h2 style="margin:0;">Connection</h2>
-      <span class="health-badge <%= active.enabled ? 'health-healthy' : 'health-unavailable' %>"><%= active.enabled ? 'Active' : 'Disabled' %> &middot; <%= labels[active.mode] %></span>
+      <h2 style="margin:0;"><%= t('telproxy.connection') %></h2>
+      <span class="health-badge health-badge-pulse <%= active.enabled ? 'health-healthy' : 'health-unavailable' %>"><%= active.enabled ? t('telproxy.statusActive') : t('telproxy.statusDisabled') %> &middot; <%= t(labels[active.mode]) %></span>
     </div>
 
     <% if (active.tcpMissing) { %>
-      <p class="error"><strong>No Railway TCP Proxy found.</strong> In Railway open this service, go to Settings &rarr; Networking &rarr; TCP Proxy and add it with any application port (for example <code>8443</code>), then redeploy. The panel listens on that port by itself. If the main address shows a 502 afterwards, check the port of the domain under Settings &rarr; Networking.</p>
+      <p class="error"><strong><%= t('telproxy.tcp.title') %></strong> <%= t('telproxy.tcp.helpPre') %> <code>8443</code><%= t('telproxy.tcp.helpPost') %><% if (active.tcpMissingVars.length) { %> <%= t('telproxy.tcp.varsMissing') %> <%- active.tcpMissingVars.map(function (v) { return '<code>' + v + '</code>'; }).join(t('common.listSeparator')) %><%= t('telproxy.tcp.varsAdvice') %> <code>PUBLIC_TCP_HOST</code> <%= t('telproxy.tcp.and') %> <code>PUBLIC_TCP_PORT</code> <%= t('telproxy.tcp.varsEnd') %><% } %></p>
     <% } %>
 
     <% if (active.link) { %>
       <div class="link-box">
-        <code id="tg-link" tabindex="0" role="button" aria-label="Copy link to clipboard" title="Click to copy" onclick="copyLink('tg-link')"><%= active.link %></code>
-        <button type="button" class="btn btn-small qr-icon-btn" title="Show QR" aria-label="Show QR code for the proxy link" onclick="showQr('tg-link')"><%- qrIconSvg %></button>
+        <code id="tg-link" tabindex="0" role="button" aria-label="<%= t('telproxy.copyLinkAria') %>" title="<%= t('common.copyHint') %>" onclick="copyLink('tg-link')"><%= active.link %></code>
+        <button type="button" class="btn btn-small qr-icon-btn" title="<%= t('common.showQr') %>" aria-label="<%= t('telproxy.qrLinkAria') %>" onclick="showQr('tg-link')"><%- qrIconSvg %></button>
       </div>
-      <p style="margin:12px 0 0;"><a class="btn btn-accent" href="<%= active.link %>">Open in Telegram</a></p>
+      <div class="form-row" style="margin-top:12px;">
+        <a class="btn btn-accent" href="<%= active.link %>"><%= t('telproxy.openInTelegram') %></a>
+        <button type="button" class="btn" onclick="copyLink('tg-link', this)"><%= t('telproxy.copyLink') %></button>
+      </div>
     <% } %>
 
     <div style="margin-top:16px;">
       <% active.fields.forEach(function (f, i) { %>
         <div class="detail-row">
-          <div class="detail-label"><%= f.label %></div>
-          <div class="detail-value"><code id="tg-field-<%= i %>" tabindex="0" role="button" aria-label="Copy <%= f.label %> to clipboard" title="Click to copy" style="word-break:break-all;" onclick="copyLink('tg-field-<%= i %>')"><%= f.value %></code></div>
+          <div class="detail-label"><%= t(f.labelKey) %></div>
+          <div class="detail-value"><code id="tg-field-<%= i %>" tabindex="0" role="button" aria-label="<%= t('telproxy.copyFieldAria', { label: t(f.labelKey) }) %>" title="<%= t('common.copyHint') %>" style="word-break:break-all;" onclick="copyLink('tg-field-<%= i %>')"><%= f.value %></code><button type="button" class="btn btn-small btn-copy" aria-label="<%= t('telproxy.copyFieldAria', { label: t(f.labelKey) }) %>" onclick="copyLink('tg-field-<%= i %>', this)"><%= t('telproxy.copy') %></button></div>
         </div>
       <% }) %>
     </div>
@@ -48,24 +46,30 @@
   <div class="card">
     <form method="POST" action="/panel/telproxy/mode">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <h3 style="margin-bottom:8px;">Protocol<%- include('partials/infoTip', { text: protocolTip }) %></h3>
-      <select name="mode" aria-label="Active protocol">
+      <h3 style="margin-bottom:8px;"><%= t('telproxy.protocol') %><%- include('partials/infoTip', { text: t('telproxy.protocolTip') }) %></h3>
+      <div class="mode-list" role="radiogroup" aria-label="<%= t('telproxy.protocolAria') %>">
         <% modes.forEach(function (m) { %>
-          <option value="<%= m %>"<%= settings.mode === m ? ' selected' : '' %>><%= labels[m] %></option>
+          <label class="mode-option">
+            <input type="radio" name="mode" value="<%= m %>"<%= settings.mode === m ? ' checked' : '' %>>
+            <span class="mode-body">
+              <strong><%= t(labels[m]) %></strong>
+              <small><%= t(hints[m]) %></small>
+            </span>
+          </label>
         <% }) %>
-      </select>
-      <button type="submit" class="btn btn-apply btn-block" style="margin-top:16px;">Apply</button>
+      </div>
+      <button type="submit" class="btn btn-apply btn-block" style="margin-top:16px;"><%= t('telproxy.apply') %></button>
     </form>
   </div>
 
   <div class="card">
     <form method="POST" action="/panel/telproxy/secret">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <h3 style="margin-bottom:8px;">Secret<%- include('partials/infoTip', { text: 'Used by the Web proxy and MTProto. Exactly 32 hexadecimal characters (0-9, a-f). Changing it invalidates every existing link and disconnects everyone.' }) %></h3>
-      <input type="text" name="secret" value="<%= settings.secret %>" maxlength="32" spellcheck="false" autocomplete="off" aria-label="Secret">
+      <h3 style="margin-bottom:8px;"><%= t('telproxy.secret') %><%- include('partials/infoTip', { text: t('telproxy.secretTip') }) %></h3>
+      <input type="text" name="secret" value="<%= settings.secret %>" maxlength="32" spellcheck="false" autocomplete="off" aria-label="<%= t('telproxy.secret') %>">
       <div class="form-row" style="margin-top:16px;">
-        <button type="submit" name="action" value="save" class="btn btn-apply">Save</button>
-        <button type="submit" name="action" value="regenerate" class="btn" data-confirm="Generate a new random secret? Existing links stop working and everyone is disconnected.">Regenerate</button>
+        <button type="submit" name="action" value="save" class="btn btn-apply"><%= t('telproxy.save') %></button>
+        <button type="submit" name="action" value="regenerate" class="btn" data-confirm="<%= t('telproxy.secretConfirm') %>"><%= t('telproxy.regenerate') %></button>
       </div>
     </form>
   </div>
@@ -73,63 +77,90 @@
   <div class="card">
     <form method="POST" action="/panel/telproxy/credentials">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <h3 style="margin-bottom:8px;">Username and password<%- include('partials/infoTip', { text: 'Used by SOCKS5 only. Letters, digits and . _ ~ - are allowed, up to 64 characters each. Changing them disconnects everyone.' }) %></h3>
+      <h3 style="margin-bottom:8px;"><%= t('telproxy.credentials') %><%- include('partials/infoTip', { text: t('telproxy.credentialsTip') }) %></h3>
       <div class="form-row" style="align-items:flex-start;">
         <div style="flex:1; min-width:140px;">
-          <label for="tg-user" style="margin-top:0;">Username</label>
+          <label for="tg-user" style="margin-top:0;"><%= t('telproxy.field.username') %></label>
           <input type="text" id="tg-user" name="user" value="<%= settings.proxyUser %>" maxlength="64" spellcheck="false" autocomplete="off">
         </div>
         <div style="flex:1; min-width:140px;">
-          <label for="tg-pass" style="margin-top:0;">Password</label>
+          <label for="tg-pass" style="margin-top:0;"><%= t('telproxy.field.password') %></label>
           <input type="text" id="tg-pass" name="pass" value="<%= settings.proxyPass %>" maxlength="64" spellcheck="false" autocomplete="off">
         </div>
       </div>
       <div class="form-row" style="margin-top:16px;">
-        <button type="submit" name="action" value="save" class="btn btn-apply">Save</button>
-        <button type="submit" name="action" value="regenerate" class="btn" data-confirm="Generate a new random username and password? Existing logins stop working and everyone is disconnected.">Regenerate</button>
+        <button type="submit" name="action" value="save" class="btn btn-apply"><%= t('telproxy.save') %></button>
+        <button type="submit" name="action" value="regenerate" class="btn" data-confirm="<%= t('telproxy.credentialsConfirm') %>"><%= t('telproxy.regenerate') %></button>
       </div>
     </form>
   </div>
 
   <div class="card">
     <div class="field-label-row" style="margin-bottom:12px;">
-      <h2 style="margin:0;">Usage</h2>
-      <span class="health-badge health-healthy"><%= usage.live %> connected now</span>
+      <h2 style="margin:0;"><%= t('telproxy.usage') %></h2>
+      <span class="health-badge health-healthy" id="tg-live"><%= t('telproxy.connectedNow', { count: d(usage.live) }) %></span>
     </div>
     <% modes.forEach(function (m) { %>
       <div class="detail-row">
-        <div class="detail-label"><%= labels[m] %></div>
-        <div class="detail-value">&uarr; <%= formatBytes(usage.modes[m].up) %> &nbsp; &darr; <%= formatBytes(usage.modes[m].down) %> &nbsp; <%= usage.modes[m].connections %> connections</div>
+        <div class="detail-label"><%= t(labels[m]) %></div>
+        <div class="detail-value">&uarr; <span id="tg-<%= m %>-up"><%= d(formatBytes(usage.modes[m].up)) %></span> &nbsp; &darr; <span id="tg-<%= m %>-down"><%= d(formatBytes(usage.modes[m].down)) %></span> &nbsp; <span id="tg-<%= m %>-connections"><%= t('telproxy.connections', { count: d(usage.modes[m].connections) }) %></span></div>
       </div>
     <% }) %>
     <div class="detail-row">
-      <div class="detail-label"><strong>Total</strong></div>
-      <div class="detail-value"><strong>&uarr; <%= formatBytes(usage.total.up) %> &nbsp; &darr; <%= formatBytes(usage.total.down) %> &nbsp; <%= usage.total.connections %> connections</strong></div>
+      <div class="detail-label"><strong><%= t('telproxy.total') %></strong></div>
+      <div class="detail-value"><strong>&uarr; <span id="tg-total-up"><%= d(formatBytes(usage.total.up)) %></span> &nbsp; &darr; <span id="tg-total-down"><%= d(formatBytes(usage.total.down)) %></span> &nbsp; <span id="tg-total-connections"><%= t('telproxy.connections', { count: d(usage.total.connections) }) %></span></strong></div>
     </div>
-    <p class="muted" style="margin:12px 0 0;">Numbers are from the moment this page loaded; reload to refresh.</p>
+    <p class="muted" style="margin:12px 0 0;"><%= t('telproxy.usageNote') %></p>
   </div>
 
   <div class="card">
-    <h2 style="margin-bottom:12px;">Clients<%- include('partials/infoTip', { text: 'Usage per client IP address, heaviest first. Up to 500 addresses are kept. Behind the Railway TCP Proxy the address may be Railway\u2019s, not the client\u2019s.' }) %></h2>
-    <% usage.clients.forEach(function (c) { %>
-      <div class="detail-row">
-        <div class="detail-label"><%= c.country || '-' %></div>
-        <div class="detail-value"><code style="word-break:break-all;"><%= c.ip %></code><br><span class="muted">&uarr; <%= formatBytes(c.up) %> &nbsp; &darr; <%= formatBytes(c.down) %> &nbsp; <%= c.connections %> connections</span></div>
-      </div>
-    <% }) %>
-    <% if (!usage.clients.length) { %>
-      <p class="muted" style="margin:0;">No clients yet.</p>
-    <% } %>
+    <h2 style="margin-bottom:12px;"><%= t('telproxy.clients') %><%- include('partials/infoTip', { text: t('telproxy.clientsTip') }) %></h2>
+    <div id="tg-clients">
+      <% usage.clients.forEach(function (c) { %>
+        <div class="detail-row" data-ip="<%= c.ip %>">
+          <div class="detail-label"><%= c.country || '-' %></div>
+          <div class="detail-value"><span class="client"><% if (c.country && flags[c.country.toLowerCase()]) { %><img class="flag" src="<%= flags[c.country.toLowerCase()] %>" alt="<%= c.country %>" title="<%= c.country %>" width="24" height="18"><% } %><code style="word-break:break-all;"><%= c.ip %></code></span><br><span class="muted">&uarr; <%= d(formatBytes(c.up)) %> &nbsp; &darr; <%= d(formatBytes(c.down)) %> &nbsp; <%= t('telproxy.connections', { count: d(c.connections) }) %></span></div>
+        </div>
+      <% }) %>
+    </div>
+    <p class="muted" id="tg-no-clients" style="margin:0;"<%= usage.clients.length ? ' hidden' : '' %>><%= t('telproxy.noClients') %></p>
   </div>
+
+  <div class="card">
+    <h2 style="margin-bottom:12px;"><%= t('telproxy.logs') %><%- include('partials/infoTip', { text: t('telproxy.logsTip') }) %></h2>
+    <pre class="log-box" id="log-box" tabindex="0" data-empty="<%= t('telproxy.logsEmpty') %>"><%= logText || t('telproxy.logsEmpty') %></pre>
+    <div class="log-tools">
+      <select id="log-source" aria-label="<%= t('telproxy.logsSourceAria') %>">
+        <option value="all"><%= t('telproxy.logsSourceAll') %></option>
+        <option value="telegram"><%= t('telproxy.logsSourceTelegram') %></option>
+        <option value="xray"><%= t('telproxy.logsSourceXray') %></option>
+        <option value="panel"><%= t('telproxy.logsSourcePanel') %></option>
+      </select>
+      <button type="button" class="btn btn-accent" id="log-copy"><%= t('telproxy.logsCopyAll') %></button>
+      <button type="button" class="btn" id="log-refresh"><%= t('telproxy.logsRefresh') %></button>
+    </div>
+  </div>
+  <%# Page entrance, once per browser session (a new tab starts a new session, so opening this page from the dashboard plays it). This script is the last child of the container, so it does not shift the position of the cards that the entrance delays follow. Without usable storage there is no entrance. %>
+  <script>
+    (function () {
+      try {
+        if (sessionStorage.getItem('enter:telproxy')) return;
+        sessionStorage.setItem('enter:telproxy', '1');
+      } catch (e) {
+        return;
+      }
+      document.currentScript.parentNode.classList.add('enter');
+    })();
+  </script>
 </div>
 
 <div class="modal-backdrop" id="tg-confirm-modal" onclick="if(event.target===this) closeTgConfirm()">
   <div class="modal-box">
-    <h3>Are you sure?</h3>
+    <h3><%= t('telproxy.confirmTitle') %></h3>
     <p class="muted" id="tg-confirm-text"></p>
     <div class="modal-actions">
-      <button type="button" class="btn btn-tertiary" onclick="closeTgConfirm()">Cancel</button>
-      <button type="button" class="btn btn-danger" id="tg-confirm-ok">Continue</button>
+      <button type="button" class="btn btn-tertiary" onclick="closeTgConfirm()"><%= t('common.cancel') %></button>
+      <button type="button" class="btn btn-danger" id="tg-confirm-ok"><%= t('telproxy.continue') %></button>
     </div>
   </div>
 </div>
@@ -137,17 +168,312 @@
 <%- include('partials/qrModal') %>
 <%- include('partials/infoTipScript') %>
 
-<div class="toast" id="copy-toast" role="status" aria-live="polite">Copied to clipboard</div>
+<div class="toast" id="copy-toast" role="status" aria-live="polite"><%= t('common.copied') %></div>
 <script>
-  function copyLink(elementId) {
-    const text = document.getElementById(elementId).textContent;
-    navigator.clipboard.writeText(text).then(function () {
-      const toast = document.getElementById('copy-toast');
-      toast.classList.add('show');
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1800);
+  // Motion done by this script (the CSS guard for reduced motion does not reach the Web Animations API, so it is
+  // checked here before every animation).
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // A short enter for an element: it fades in while it moves from the given offset (px, vertical) to its place.
+  function playEnter(element, offset) {
+    if (reduceMotion.matches || !element.animate) return;
+    element.animate(
+      [{ opacity: 0, transform: 'translateY(' + offset + 'px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+    );
+  }
+
+  // The check icon a Copy button shows for a moment after a copy.
+  function checkIcon() {
+    var svgNamespace = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(svgNamespace, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', 'copy-check swap-in');
+    var path = document.createElementNS(svgNamespace, 'path');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('d', 'm4.5 12.75 6 6 9-13.5');
+    svg.appendChild(path);
+    return svg;
+  }
+
+  // Replaces a button's label by the check for 1.6 s, then puts the label back (it fades in). The button keeps its
+  // width meanwhile, and keeps an accessible name; a second copy during the time restarts it.
+  function showCheck(button) {
+    if (!button) return;
+    if (!button._restore) {
+      var label = Array.prototype.slice.call(button.childNodes);
+      var named = button.hasAttribute('aria-label');
+      if (!named) button.setAttribute('aria-label', button.textContent.trim());
+      button.style.minWidth = button.offsetWidth + 'px';
+      button.style.textAlign = 'center';
+      button._restore = function () {
+        var wrapper = document.createElement('span');
+        wrapper.className = 'swap-in';
+        label.forEach(function (node) { wrapper.appendChild(node); });
+        button.textContent = '';
+        button.appendChild(wrapper);
+        button.style.minWidth = '';
+        button.style.textAlign = '';
+        if (!named) button.removeAttribute('aria-label');
+        button._restore = null;
+      };
+    }
+    clearTimeout(button._restoreTimer);
+    button.textContent = '';
+    button.appendChild(checkIcon());
+    button._restoreTimer = setTimeout(button._restore, 1600);
+  }
+
+  // The copy toast, and the check on the button that was used (none when the text itself was clicked).
+  function showCopied(button) {
+    const toast = document.getElementById('copy-toast');
+    toast.classList.add('show');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1800);
+    showCheck(button);
+  }
+  function copyLink(elementId, button) {
+    navigator.clipboard.writeText(document.getElementById(elementId).textContent).then(function () { showCopied(button); });
+  }
+
+  // Live usage: every 5 seconds the numbers and the Clients list are replaced by the values of
+  // GET /panel/telproxy/api/stats, which the server has already formatted (digits and texts of the page language).
+  // Text is set with textContent, so a client IP is never read as HTML. Nothing is fetched while the tab is hidden.
+  // Flag images of the clients' countries as data URIs, by lower-case country code. The page starts with the ones the
+  // server had in memory; each refresh names the codes it has (?have=...) and adds the flags that come back.
+  var flagUris = <%- JSON.stringify(flags).replace(/</g, '\\u003c') %>;
+
+  // Sets the text of a live number. An unchanged number is left alone (no write, no motion); a changed one fades in
+  // while it moves up 4px, a tick. refreshUsage() sets all numbers of one refresh in the same callback, so they change
+  // in one frame. A transform needs a box, so the span becomes inline-block the first time it changes (same text, same
+  // width).
+  function setText(id, text) {
+    var element = document.getElementById(id);
+    if (!element || element.textContent === text) return;
+    element.textContent = text;
+    if (element.style.display === '') element.style.display = 'inline-block';
+    playEnter(element, 4);
+  }
+
+  // Runs change(), then glides every row that was on the list before it to its new place (FLIP: a row starts where it
+  // was drawn and moves to where it is now, 400 ms). A row that change() added is not moved.
+  function glideRows(list, change) {
+    var rows = Array.prototype.slice.call(list.children);
+    var tops = rows.map(function (row) { return row.getBoundingClientRect().top; });
+    change();
+    if (reduceMotion.matches) return;
+    rows.forEach(function (row, index) {
+      if (!row.isConnected || !row.animate) return;
+      var delta = tops[index] - row.getBoundingClientRect().top;
+      if (Math.abs(delta) < 1) return;
+      row.animate([{ transform: 'translateY(' + delta + 'px)' }, { transform: 'none' }], { duration: 400, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1)' });
     });
   }
+
+  // A new, empty Clients row in the structure the server draws (the flag, if there is one, is added by fillClientRow).
+  function buildClientRow() {
+    var row = document.createElement('div');
+    row.className = 'detail-row';
+    var label = document.createElement('div');
+    label.className = 'detail-label';
+    var value = document.createElement('div');
+    value.className = 'detail-value';
+    // The flag and the IP stay on one line.
+    var wrap = document.createElement('span');
+    wrap.className = 'client';
+    var ip = document.createElement('code');
+    ip.style.wordBreak = 'break-all';
+    wrap.appendChild(ip);
+    var usage = document.createElement('span');
+    usage.className = 'muted';
+    value.appendChild(wrap);
+    value.appendChild(document.createElement('br'));
+    value.appendChild(usage);
+    row.appendChild(label);
+    row.appendChild(value);
+    return row;
+  }
+
+  // Puts a client into its row, changing only what differs. A client whose flag is not in memory yet shows no image
+  // until a later refresh brings it; a flag that arrives fades in once it has been decoded.
+  function fillClientRow(row, client) {
+    row.dataset.ip = client.ip;
+    var label = row.children[0];
+    var wrap = row.children[1].querySelector('.client');
+    var usage = row.children[1].querySelector('.muted');
+    var country = client.country || '-';
+    if (label.textContent !== country) label.textContent = country;
+    var ip = wrap.querySelector('code');
+    if (ip.textContent !== client.ip) ip.textContent = client.ip;
+    var usageText = '\u2191 ' + client.up + ' \u00a0 \u2193 ' + client.down + ' \u00a0 ' + client.connections;
+    if (usage.textContent !== usageText) usage.textContent = usageText;
+    var flag = wrap.querySelector('.flag');
+    var flagUri = client.country ? flagUris[String(client.country).toLowerCase()] : null;
+    if (!flagUri) {
+      if (flag) flag.remove();
+      return;
+    }
+    if (!flag) {
+      flag = document.createElement('img');
+      flag.className = 'flag';
+      flag.width = 24;
+      flag.height = 18;
+      wrap.insertBefore(flag, wrap.firstChild);
+    }
+    if (flag.getAttribute('src') !== flagUri) {
+      flag.addEventListener('load', function () { playEnter(flag, 0); }, { once: true });
+      flag.src = flagUri;
+    }
+    flag.alt = client.country;
+    flag.title = client.country;
+  }
+
+  // Brings the Clients list up to date. There is one row per client IP, updated in place; a new client slides in, a
+  // client that is gone fades out where it is and then the rows below glide up, and a client that moved in the list
+  // (the server sends it sorted) glides to its new place.
+  function renderClients(clients) {
+    var list = document.getElementById('tg-clients');
+    var existing = {};
+    Array.prototype.forEach.call(list.children, function (row) {
+      if (!row.dataset.leaving) existing[row.dataset.ip] = row;
+    });
+    var wanted = {};
+    clients.forEach(function (client) { wanted[client.ip] = true; });
+    // The first row from the given one on that stays in the list; rows that are fading out are skipped.
+    function nextKept(node) {
+      while (node && (node.dataset.leaving || !wanted[node.dataset.ip])) node = node.nextElementSibling;
+      return node;
+    }
+    var added = [];
+    glideRows(list, function () {
+      var anchor = nextKept(list.firstElementChild);
+      clients.forEach(function (client) {
+        var row = existing[client.ip];
+        if (!row) {
+          row = buildClientRow();
+          added.push(row);
+        }
+        fillClientRow(row, client);
+        if (row === anchor) anchor = nextKept(anchor.nextElementSibling);
+        else list.insertBefore(row, anchor);
+      });
+    });
+    added.forEach(function (row) { playEnter(row, -8); });
+    Object.keys(existing).forEach(function (ip) {
+      if (wanted[ip]) return;
+      var row = existing[ip];
+      row.dataset.leaving = '1';
+      function remove() {
+        if (row.isConnected) glideRows(list, function () { row.remove(); });
+      }
+      if (reduceMotion.matches || !row.animate) {
+        remove();
+        return;
+      }
+      row.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-out', fill: 'forwards' }).onfinish = remove;
+    });
+    document.getElementById('tg-no-clients').hidden = clients.length > 0;
+  }
+
+  function refreshUsage() {
+    fetch('/panel/telproxy/api/stats?have=' + encodeURIComponent(Object.keys(flagUris).join(',')), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (data) {
+        if (!data) return;
+        setText('tg-live', data.live);
+        Object.keys(data.modes).forEach(function (mode) {
+          setText('tg-' + mode + '-up', data.modes[mode].up);
+          setText('tg-' + mode + '-down', data.modes[mode].down);
+          setText('tg-' + mode + '-connections', data.modes[mode].connections);
+        });
+        setText('tg-total-up', data.total.up);
+        setText('tg-total-down', data.total.down);
+        setText('tg-total-connections', data.total.connections);
+        Object.assign(flagUris, data.flags || {});
+        renderClients(data.clients || []);
+      })
+      .catch(function () { /* ignored: the next poll retries */ });
+  }
+  // Server log: the plain text of GET /panel/telproxy/api/logs, for the source chosen in the filter. It is set with
+  // textContent, so a log line is never read as HTML. The box stays at the newest lines unless the reader scrolled up,
+  // and the automatic refresh waits while text in the box is selected, so the selection is not lost.
+  var logBox = document.getElementById('log-box');
+  var logSource = document.getElementById('log-source');
+  function logSelected() {
+    var selection = window.getSelection();
+    return Boolean(selection && !selection.isCollapsed && logBox.contains(selection.anchorNode));
+  }
+  // The log text that is on the page now ('' while the "no lines" text is shown), to tell which lines are new.
+  var logShownText = logBox.textContent === logBox.getAttribute('data-empty') ? '' : logBox.textContent;
+  // How many characters at the start of newText were already on the page as oldText. The server keeps only the newest
+  // lines, so the front of the old text may be gone: then the old text from some line on is the start of the new one.
+  // 0 when nothing matches (everything counts as new).
+  function shownLength(oldText, newText) {
+    if (!oldText) return 0;
+    if (newText.indexOf(oldText) === 0) return oldText.length;
+    var oldLines = oldText.split('\n');
+    var newLines = newText.split('\n');
+    for (var drop = 1; drop < oldLines.length; drop++) {
+      var rest = oldLines.slice(drop);
+      var last = rest.length - 1;
+      // The last old line may have been cut off, so it only has to be the start of the matching new line.
+      var matches = rest.every(function (line, i) {
+        return i === last ? newLines[i] !== undefined && newLines[i].indexOf(line) === 0 : newLines[i] === line;
+      });
+      if (matches) return rest.join('\n').length;
+    }
+    return 0;
+  }
+  // Puts a log text into the box. Text that was already there stays plain, the lines that came since are wrapped in
+  // .log-new and fade in; with replace (another source was chosen) nothing fades. Unchanged text is not touched, so a
+  // selection is kept.
+  function showLog(text, replace) {
+    if (text === logShownText) return;
+    var keep = replace ? text.length : shownLength(logShownText, text);
+    logBox.textContent = '';
+    if (!text) {
+      logBox.textContent = logBox.getAttribute('data-empty');
+    } else {
+      if (keep > 0) logBox.appendChild(document.createTextNode(text.slice(0, keep)));
+      if (keep < text.length) {
+        var fresh = document.createElement('span');
+        fresh.className = 'log-new';
+        fresh.textContent = text.slice(keep);
+        logBox.appendChild(fresh);
+      }
+    }
+    logShownText = text;
+  }
+  function refreshLog(replace) {
+    fetch('/panel/telproxy/api/logs?source=' + encodeURIComponent(logSource.value), { credentials: 'same-origin' })
+      .then(function (res) { return res.ok ? res.text() : null; })
+      .then(function (text) {
+        if (text === null) return;
+        var atBottom = logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight < 24;
+        showLog(text, replace === true);
+        if (atBottom) logBox.scrollTop = logBox.scrollHeight;
+      })
+      .catch(function () { /* ignored: the next poll retries */ });
+  }
+  logSource.addEventListener('change', function () { refreshLog(true); });
+  document.getElementById('log-refresh').addEventListener('click', function () { refreshLog(false); });
+  document.getElementById('log-copy').addEventListener('click', function () {
+    var button = this;
+    navigator.clipboard.writeText(logBox.textContent).then(function () { showCopied(button); });
+  });
+  // The box already holds the log text from the server (no request needed); show its newest lines first.
+  logBox.scrollTop = logBox.scrollHeight;
+
+  setInterval(function () {
+    if (document.hidden) return;
+    refreshUsage();
+    if (!logSelected()) refreshLog();
+  }, 5000);
 
   // Keyboard support for the copyable elements (role="button").
   document.addEventListener('keydown', function (e) {

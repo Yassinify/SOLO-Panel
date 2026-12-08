@@ -136,14 +136,15 @@ function resetUsage() {
 }
 
 // Give every inbound a fresh random path and fresh credentials (vless
-// UUID / trojan password, still shared per protocol), so a blocked or
-// leaked set of links can be replaced without a redeploy. Rows, traffic
-// counters and the subscription token are untouched. Callers must run
+// UUID / trojan password, still shared per protocol) and a fresh subscription
+// token (each row's, and the global one behind the subscription URL), so a
+// blocked or leaked set of links, and the old subscription URL, stop working
+// without a redeploy. Rows and traffic counters are untouched. Callers must run
 // reloadCores() afterwards so the cores pick up the new values.
 function rotateCredentials() {
   const usedPaths = new Set();
   const credentialsByProtocol = {};
-  const update = db.prepare('UPDATE inbounds SET path = ?, client_uuid = ?, trojan_password = ? WHERE id = ?');
+  const update = db.prepare('UPDATE inbounds SET path = ?, client_uuid = ?, trojan_password = ?, subscription_id = ? WHERE id = ?');
 
   db.transaction(() => {
     for (const row of listInbounds()) {
@@ -158,8 +159,9 @@ function rotateCredentials() {
       while (usedPaths.has(newPath)) newPath = generatePath(); // paths must stay unique per row
       usedPaths.add(newPath);
 
-      update.run(newPath, creds.client_uuid, creds.trojan_password, row.id);
+      update.run(newPath, creds.client_uuid, creds.trojan_password, crypto.randomBytes(16).toString('hex'), row.id);
     }
+    setConfigValue('global_subscription_id', crypto.randomBytes(16).toString('hex'));
   })();
 }
 

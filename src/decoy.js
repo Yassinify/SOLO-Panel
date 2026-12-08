@@ -1,13 +1,11 @@
 // Public decoy website at `/`, so the domain looks like an ordinary website.
 // People in a browser get a countdown page; bots get a small public notebook
-// backed by a notes API. The countdown is one self-contained file, sent as is.
+// backed by a notes API. The countdown is the `countdown` view; its picture is the static file
+// /countdown-bg.jpg (src/public).
 'use strict';
 
-const path = require('path');
 const express = require('express');
 const { db } = require('./db');
-
-const COUNTDOWN_PAGE = path.join(__dirname, 'views', 'countdown.html');
 
 // The notes API is public and unauthenticated, so it is strictly bounded.
 const MAX_NOTE_LENGTH = 200;
@@ -42,7 +40,7 @@ router.get('/', (req, res) => {
   if (isBotRequest(req)) {
     return res.render('decoy');
   }
-  res.sendFile(COUNTDOWN_PAGE);
+  res.render('countdown');
 });
 
 router.get('/api/notes', (req, res) => {

@@ -5,6 +5,7 @@
 const { db } = require('./db');
 const { MODES } = require('./config');
 const { lookupCountry, isPublicIp } = require('./geo');
+const { prefetchFlag } = require('./flags');
 
 const FLUSH_INTERVAL_MS = 30 * 1000;
 const MAX_CLIENTS = 500; // client IPs kept; the least recently seen one is dropped beyond this
@@ -70,6 +71,7 @@ function resolveCountry(ip, client) {
   lookupCountry(ip).then((code) => {
     if (!code || clients.get(ip) !== client) return;
     client.country = code;
+    prefetchFlag(code); // so the Telegram Proxy page can show the flag at once
     dirtyIps.add(ip);
     dirty = true;
   });
@@ -176,6 +178,32 @@ function flush() {
   removedIps.clear();
 }
 
+// Replaces the counters in memory with what the database holds now and drops every change not yet flushed. A backup
+// restore rewrites both tables (backup/sections/telegram.js); without this the next flush would write the old
+// counters over the restored rows. Connections open at this moment keep counting into the old counters, so the
+// caller drops them (runtime.restart()).
+function reload() {
+  for (const mode of MODES) totals[mode] = { up: 0, down: 0, connections: 0 };
+  for (const row of db.prepare('SELECT * FROM tg_usage').all()) {
+    if (totals[row.mode]) {
+      totals[row.mode] = { up: row.up_bytes, down: row.down_bytes, connections: row.connections };
+    }
+  }
+  clients.clear();
+  for (const row of db.prepare('SELECT * FROM tg_usage_ip').all()) {
+    clients.set(row.ip, {
+      up: row.up_bytes,
+      down: row.down_bytes,
+      connections: row.connections,
+      lastSeen: row.last_seen,
+      country: row.country || null,
+    });
+  }
+  dirtyIps.clear();
+  removedIps.clear();
+  dirty = false;
+}
+
 let timer = null;
 function start() {
   if (timer) return;
@@ -195,4 +223,4 @@ function stop() {
   flush();
 }
 
-module.exports = { open, snapshot, flush, start, stop };
+module.exports = { open, snapshot, flush, reload, start, stop };

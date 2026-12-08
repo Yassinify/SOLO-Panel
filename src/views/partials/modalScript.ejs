@@ -1,4 +1,4 @@
-<%# Close animation for every .modal-backdrop popup (see .closing in css/style.css). Include once per page, after the popups. %>
+<%# Close animation and open origin for every .modal-backdrop popup (see .closing and .modal-box in css/style.css). Include once per page, after the popups. %>
 <script>
   // The popups are shown and hidden by adding and removing .open (several
   // open/close functions per page). Instead of changing each of them, this
@@ -32,6 +32,43 @@
       backdrop.addEventListener('animationend', backdrop._onCloseEnd);
     }
 
+    // The control the person clicked last, and when. A popup that opens right after a click grows from that control.
+    // The listener runs in the capture phase, so it is set before any click handler of the page opens the popup.
+    var lastControl = null;
+    var lastClickAt = 0;
+    document.addEventListener('click', function (e) {
+      var target = e.target;
+      lastControl = target && target.closest ? target.closest('button, a, label, [role="button"]') || target : null;
+      lastClickAt = Date.now();
+    }, true);
+
+    // Sets the point the popup card grows from (--origin-x and --origin-y in css/style.css, in px inside the card). The
+    // point is the center of the control that was clicked a moment ago; a control that is hidden now (an item of a menu
+    // that just closed) is replaced by its nearest visible ancestor. Without a recent click, or when the control is
+    // inside the popup itself, the variables are removed and the card grows from its center.
+    function setOrigin(backdrop) {
+      var box = backdrop.querySelector('.modal-box');
+      if (!box) return;
+      var control = Date.now() - lastClickAt < 1000 ? lastControl : null;
+      var rect = null;
+      while (control && control !== document.body && !backdrop.contains(control)) {
+        rect = control.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) break;
+        rect = null;
+        control = control.parentElement;
+      }
+      if (!rect) {
+        box.style.removeProperty('--origin-x');
+        box.style.removeProperty('--origin-y');
+        return;
+      }
+      // The backdrop is the offset parent of the card, so offsetLeft and offsetTop (layout values, not affected by the
+      // scale of the opening animation) place the card inside the backdrop.
+      var backdropRect = backdrop.getBoundingClientRect();
+      box.style.setProperty('--origin-x', Math.round(rect.left + rect.width / 2 - backdropRect.left - box.offsetLeft) + 'px');
+      box.style.setProperty('--origin-y', Math.round(rect.top + rect.height / 2 - backdropRect.top - box.offsetTop) + 'px');
+    }
+
     var observer = new MutationObserver(function (records) {
       records.forEach(function (record) {
         var backdrop = record.target;
@@ -42,6 +79,8 @@
             stopWaiting(backdrop);
             backdrop.classList.remove('closing');
           }
+          // A popup that just opened grows from the control that opened it.
+          if (!wasOpen) setOrigin(backdrop);
         } else if (wasOpen) {
           startClosing(backdrop);
         }

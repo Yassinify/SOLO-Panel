@@ -56,7 +56,7 @@ db.exec(`
 // Inbounds table: one row per auto-generated inbound (see
 // inbounds.js#ensureGeneratedInbounds). `core` names the registered core
 // serving the row (see cores/index.js).
-// ALPN/fingerprint aren't stored per row — generated at share-link
+// ALPN/fingerprint aren't stored per row - generated at share-link
 // build time instead (see xray/links.js).
 // Rename-and-recreate the table if it's in an old pre-`core`-column shape.
 const existingInboundColumns = db
@@ -87,7 +87,7 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 `);
-// Old per-inbound clients table from an earlier design — no longer used.
+// Old per-inbound clients table from an earlier design - no longer used.
 db.exec('DROP TABLE IF EXISTS inbound_clients');
 
 // Small key/value config table for panel-generated values (e.g. a
@@ -123,6 +123,15 @@ function setConfigValue(key, value) {
   ).run(key, value);
 }
 
+// Version of the database layout (tables and app_config keys), kept under the app_config key `schema_version`.
+// Raise it when a layout change needs older data brought forward; backup and restore can compare against it.
+// A stored value that is missing or lower is set to the current one at start; a higher one (an older panel run
+// on newer data) is left as it is.
+const SCHEMA_VERSION = 1;
+if (!(Number(getConfigValue('schema_version')) >= SCHEMA_VERSION)) {
+  setConfigValue('schema_version', String(SCHEMA_VERSION));
+}
+
 // Session storage table backing sessionStore.js's custom express-session
 // Store (replaces the default in-memory store, which loses sessions on
 // every restart). Expired rows are lazily deleted on read.
@@ -144,4 +153,18 @@ db.exec(`
   );
 `);
 
-module.exports = { db, DATA_DIR, getOrCreateSessionSecret, getConfigValue, setConfigValue };
+// Chain Configs: share links the connection passes through after SOLO
+// (see chain/store.js). `source` holds the original link text; it is
+// validated by chain/parse.js before it is stored. `enabled` is 1 or 0.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS chain_configs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    source TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+`);
+
+module.exports = { db, DATA_DIR, SCHEMA_VERSION, getOrCreateSessionSecret, getConfigValue, setConfigValue };

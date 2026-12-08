@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Countdown</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+<script>
+  // The worker keeps the web fonts in its cache (see /sw.js) so they are not downloaded again.
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js').catch(function () {});
+    });
+  }
+</script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+
+  /* The image is sized and positioned by script (see layout()) so that the
+     logo and the timer together sit exactly in the middle of the screen.
+     Its outer edges fade into the black page so no border is ever visible. */
+  body {
+    /* System fonts come after the web font, so text shows in the system font until it has loaded. */
+    font-family: 'Oswald', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    color: #fff;
+    position: relative;
+  }
+  .bg {
+    position: absolute;
+    left: var(--bgx, 0); top: var(--bgy, 0);
+    width: var(--bgw, 100%); height: var(--bgh, 100%);
+    background: url("/countdown-bg.jpg?v=<%= appVersion %>") center / 100% 100% no-repeat;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 5%, #000 88%, transparent),
+                        linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+    -webkit-mask-composite: source-in;
+            mask-image: linear-gradient(to bottom, transparent, #000 5%, #000 88%, transparent),
+                        linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+            mask-composite: intersect;
+  }
+
+  /* Timer: text only, no background. Four equal cells with equal gaps,
+     the whole row centered on the page. All sizes are in em of --f. */
+  .timer {
+    position: absolute; left: 0; right: 0; top: var(--timer-top, 60vh);
+    font-size: var(--f, 40px);
+    display: grid;
+    grid-template-columns: repeat(4, 2.2em);
+    column-gap: .3em;
+    justify-content: center;
+    text-align: center;
+  }
+  .num {
+    display: block;
+    font-weight: 700;
+    font-size: 1em;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(180deg, #fff3c9 0%, #ffb52e 38%, #ff4d00 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter:
+      drop-shadow(0 2px 2px rgba(0,0,0,.95))
+      drop-shadow(0 6px 10px rgba(0,0,0,.8))
+      drop-shadow(0 0 14px rgba(255,90,0,.65));
+  }
+  .label {
+    display: block; margin-top: .12em;
+    font-weight: 500;
+    font-size: max(.19em, 9px);
+    letter-spacing: .18em; padding-left: .18em;  /* padding cancels the trailing letter-space so the text is truly centered */
+    text-transform: uppercase;
+    color: #ffd2a0;
+    text-shadow: 0 2px 4px #000, 0 0 12px rgba(255,100,10,.7);
+  }
+  .done {
+    display: none; position: absolute; left: 0; right: 0; top: var(--timer-top, 60vh);
+    text-align: center; font-size: var(--f, 40px);
+    font-weight: 700; line-height: 1.1;
+    letter-spacing: .12em; padding-left: .12em; text-transform: uppercase;
+    background: linear-gradient(180deg, #fff3c9, #ff4d00);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 4px 8px rgba(0,0,0,.9)) drop-shadow(0 0 14px rgba(255,90,0,.65));
+  }
+</style>
+</head>
+<body>
+  <div class="bg" role="img" aria-label="Avengers: Secret Wars"></div>
+  <div class="timer" id="timer">
+    <div class="unit"><span class="num" id="d">000</span><span class="label">Days</span></div>
+    <div class="unit"><span class="num" id="h">00</span><span class="label">Hours</span></div>
+    <div class="unit"><span class="num" id="m">00</span><span class="label">Minutes</span></div>
+    <div class="unit"><span class="num" id="s">00</span><span class="label">Seconds</span></div>
+  </div>
+  <div class="done" id="done">It's Here</div>
+
+<script>
+  // ---- Target: December 17, 2027, 00:00 (viewer's local time) ----
+  const target = new Date(2027, 11, 17, 0, 0, 0).getTime();
+  const $ = id => document.getElementById(id);
+  const pad = (n, l) => String(n).padStart(l, '0');
+  let finished = false;
+
+  function update() {
+    const diff = target - Date.now();
+    if (diff <= 0) {
+      finished = true;
+      $('timer').style.display = 'none';
+      $('done').style.display = 'block';
+      layout();
+      return false;
+    }
+    const sec = Math.floor(diff / 1000);
+    $('d').textContent = pad(Math.floor(sec / 86400), 3);
+    $('h').textContent = pad(Math.floor(sec % 86400 / 3600), 2);
+    $('m').textContent = pad(Math.floor(sec % 3600 / 60), 2);
+    $('s').textContent = pad(sec % 60, 2);
+    return true;
+  }
+
+  // ---- Layout: centers the logo + timer block exactly on the screen ----
+  // Measured from the supplied image (pixels): full size and the logo's bounding box.
+  const IW = 8000, IH = 3839;
+  const LX0 = 1192, LX1 = 6472, LY0 = 856, LY1 = 2956;
+  const LW = LX1 - LX0, LH = LY1 - LY0, LCX = (LX0 + LX1) / 2;   // logo width, height, center-x
+  const root = document.documentElement;
+
+  function layout() {
+    const vw = root.clientWidth, vh = window.innerHeight;
+    const el = finished ? $('done') : $('timer');
+
+    // Start from "cover", but never let the logo be wider than 92% of the screen.
+    let s = Math.max(vw / IW, vh / IH);
+    s = Math.min(s, 0.92 * vw / LW);
+
+    const measure = (scale) => {
+      const f = 0.075 * LW * scale;            // timer font size follows logo width
+      root.style.setProperty('--f', f + 'px');
+      const gap = 0.55 * f;                    // space between logo and timer
+      const h = el.getBoundingClientRect().height;
+      return { gap, group: LH * scale + gap + h };
+    };
+
+    let r = measure(s);
+    // Whole block (logo + gap + timer) must fit within 92% of the screen height.
+    if (r.group > 0.92 * vh) { s *= 0.92 * vh / r.group; r = measure(s); }
+
+    const top = (vh - r.group) / 2;            // block is centered vertically
+    root.style.setProperty('--bgw', (IW * s) + 'px');
+    root.style.setProperty('--bgh', (IH * s) + 'px');
+    root.style.setProperty('--bgx', (vw / 2 - LCX * s) + 'px');   // logo center-x = screen center-x
+    root.style.setProperty('--bgy', (top - LY0 * s) + 'px');
+    root.style.setProperty('--timer-top', (top + LH * s + r.gap) + 'px');
+  }
+
+  update();
+  layout();
+  const iv = setInterval(() => { if (!update()) clearInterval(iv); }, 250);
+  addEventListener('resize', layout);
+  addEventListener('orientationchange', () => setTimeout(layout, 120));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+</script>
+</body>
+</html>
