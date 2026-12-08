@@ -1,6 +1,6 @@
 // Queries Xray-core's Stats API using the `xray api statsquery` CLI
 // subcommand (bundled with the xray-core binary we already download in
-// scripts/install-xray.js). No gRPC client library is needed in Node —
+// scripts/install-xray.js). No gRPC client library is needed in Node -
 // the binary itself speaks gRPC to its own Stats API on STATS_API_PORT
 // and prints the result as JSON on stdout.
 'use strict';
@@ -29,7 +29,7 @@ function queryStats() {
       (err, stdout) => {
         if (err) {
           // Common when xray-core isn't running yet (no inbounds
-          // configured) or the api port isn't up — not a hard failure.
+          // configured) or the api port isn't up - not a hard failure.
           reject(err);
           return;
         }

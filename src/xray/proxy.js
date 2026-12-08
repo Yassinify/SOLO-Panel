@@ -2,11 +2,12 @@
 // public port with the Express panel UI. Everything is handed to the
 // http.Server exactly as if it had accepted the connection itself:
 // WS/HTTPUpgrade via the 'upgrade' event, XHTTP via `xhttpMiddleware`
-// — both matched by path against the generated inbounds' `path` column.
+// - both matched by path against the generated inbounds' `path` column.
 'use strict';
 
 const http = require('http');
 const net = require('net');
+const { pipeThrottled } = require('../speedLimits');
 
 /**
  * @param {import('http').Server} server - the Express app's HTTP server.
@@ -41,8 +42,9 @@ function attachProxy(server, listInbounds, internalPortForRow, ignoreUpgrade) {
     // `/` boundary; the request is still forwarded to xray-core
     // unmodified (full path incl. session/seq) -- xray-core's own
     // XHTTP handler parses those segments itself, so only this lookup
-    // needed the prefix match. See docs/problem.md for the research
-    // trail (XTLS/Xray-core's own config.go/dialer.go/hub.go).
+    // needed the prefix match. See docs/how-program-work.md, section 7
+    // (Path sharing). The behavior comes from XTLS/Xray-core's own
+    // config.go/dialer.go/hub.go.
     return listInbounds().find((row) => {
       if (row.transport !== 'xhttp') return false;
       const base = row.path.endsWith('/') ? row.path : `${row.path}/`;
@@ -72,8 +74,9 @@ function attachProxy(server, listInbounds, internalPortForRow, ignoreUpgrade) {
         .join('\r\n');
       upstream.write(`${req.method} ${req.url} HTTP/1.1\r\n${rawHeaders}\r\n\r\n`);
       if (head && head.length) upstream.write(head);
-      upstream.pipe(clientSocket);
-      clientSocket.pipe(upstream);
+      // Both directions pass through the shared speed limits (see speedLimits.js).
+      pipeThrottled(upstream, clientSocket, 'down');
+      pipeThrottled(clientSocket, upstream, 'up');
     });
     upstream.on('error', () => clientSocket.destroy());
     clientSocket.on('error', () => upstream.destroy());
@@ -97,11 +100,11 @@ function attachProxy(server, listInbounds, internalPortForRow, ignoreUpgrade) {
       },
       (upstreamRes) => {
         res.writeHead(upstreamRes.statusCode, upstreamRes.headers);
-        upstreamRes.pipe(res);
+        pipeThrottled(upstreamRes, res, 'down');
       }
     );
     upstreamReq.on('error', () => res.destroy());
-    req.pipe(upstreamReq);
+    pipeThrottled(req, upstreamReq, 'up');
   }
 
   return { xhttpMiddleware };

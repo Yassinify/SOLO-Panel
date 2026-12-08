@@ -4,8 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Notebook</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100..900;1,100..900&family=Vazirmatn:wght@100..900&display=swap" rel="stylesheet">
+  <script>
+    // The worker keeps the web fonts in its cache (see /sw.js) so they are not downloaded again.
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('/sw.js').catch(function () {});
+      });
+    }
+  </script>
   <style>
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f6f7f9; color: #1f2933; }
+    /* System fonts come after the web fonts, so text shows in the system font until they have loaded. */
+    body { margin: 0; font-family: "Roboto", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif; background: #f6f7f9; color: #1f2933; }
+    input, button { font-family: inherit; }
     main { max-width: 560px; margin: 0 auto; padding: 48px 16px; }
     h1 { margin: 0 0 4px; font-size: 28px; }
     .sub { margin: 0 0 24px; color: #616e7c; }

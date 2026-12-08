@@ -114,8 +114,9 @@ Open the same URL in a browser to see status, time left and data left.
   Applying a mode change disconnects everyone briefly.
 - **Limits:** set an end date and a data allowance (empty means unlimited). The
   VPN stops when either is reached, after a short delay.
-- **Rotate links:** use it if your connections are leaked or blocked, then update
-  the subscription in your apps. The subscription URL stays the same.
+- **Regenerate UUID:** use it if your connections are leaked or blocked. Every
+  connection and the subscription URL get new values, so the old links stop
+  working. Add the new subscription URL in your apps afterwards.
 
 ## Telegram proxy
 

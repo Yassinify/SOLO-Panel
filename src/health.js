@@ -1,5 +1,5 @@
 // In-memory health state for each generated inbound. Not persisted
-// to the DB — re-derives itself after a restart.
+// to the DB - re-derives itself after a restart.
 'use strict';
 
 // Consecutive failures before an endpoint is considered fully

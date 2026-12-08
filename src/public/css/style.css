@@ -32,13 +32,108 @@
   --shadow-sm: 0 1px 2px rgba(2, 4, 8, 0.5), 0 1px 1px rgba(2, 4, 8, 0.3);
   --shadow-md: 0 12px 28px rgba(2, 4, 8, 0.45);
   --shadow-lg: 0 24px 60px rgba(2, 4, 8, 0.55);
-  --font-display: "Roboto", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-body: "Roboto", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  /* System fonts come after the web fonts, so text shows in the system font until Roboto (Latin) and
+     Vazirmatn (Persian) have loaded (the font links use display=swap). Persian glyphs fall back to
+     Vazirmatn per character, since Roboto has none. */
+  --font-display: "Roboto", "Vazirmatn", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-body: "Roboto", "Vazirmatn", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  /* Scrollbar thumb: the muted text color, soft at rest and clearer on hover. The track stays transparent, so the
+     bar sits on whatever surface is behind it (page, card or glass popup). */
+  --scrollbar-thumb: rgba(138, 153, 184, 0.32);
+  --scrollbar-thumb-hover: rgba(138, 153, 184, 0.6);
+  /* Motion tokens (Open 47). One calm ease-out for entrances and swaps, one spring for presses and shape changes
+     (replaced by a real spring curve below where linear() is supported), and the time scale: press 120 ms, swap
+     180 ms, spring 400 ms, entrance 450 ms. --stagger is the delay step of the entrance helper (.rise). */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring: var(--ease-out);
+  --dur-press: 0.12s;
+  --dur-swap: 0.18s;
+  --dur-spring: 0.4s;
+  --dur-enter: 0.45s;
+  --stagger: 30ms;
+}
+
+/* Persian pages: Vazirmatn leads and Roboto stays as the fallback. */
+:root:lang(fa) {
+  --font-display: "Vazirmatn", "Roboto", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-body: "Vazirmatn", "Roboto", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* Motion foundation (Open 47). The spring is a linear() curve that overshoots a little and settles; browsers without
+   linear() keep the ease-out set in :root. */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+  }
+}
+
+/* Entrance helper: an element with class .rise rises 18px while fading in. Its --i (set inline, 0 for the first) delays
+   it by --stagger per step, capped at 5 steps, so the whole entrance never lasts much longer than 600ms and a long
+   list never waits. The animation is CSS only and uses backwards fill, so nothing stays hidden and nothing waits for a
+   script or a request. Whether a page plays it (once per browser session) is decided by the page script that adds
+   the class, not here. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise {
+  animation: rise var(--dur-enter) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 5) * var(--stagger));
+}
+
+/* One guard for every animation and transition of the panel: with reduced motion requested, each one ends at once
+   (a near-zero time, not none, so animationend and transitionend still fire for scripts that wait for them). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Scrollbars on every scroller (the page and the popup lists): slim, transparent track, soft thumb. The standard
+   properties go on * because scrollbar-width is not inherited. Where they are supported (Chrome 121+, Firefox,
+   Safari 18.2+) they are used and the ::-webkit-scrollbar rules below are ignored anyway; those rules only serve
+   older WebKit. The thumb has a transparent border, so it looks thinner than its 10px lane. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    background-clip: content-box;
+    border: 2px solid transparent;
+    border-radius: var(--radius-capsule);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+    background-clip: content-box;
+  }
 }
 
 body {
@@ -104,6 +199,7 @@ a:hover {
   flex: 1;
   display: flex;
   align-items: center;
+  gap: 12px;
 }
 .topbar-side.topbar-user {
   justify-content: flex-end;
@@ -167,6 +263,38 @@ a:hover {
   height: 20px;
 }
 
+/* EN/FA language switch (topbar, next to the GitHub link): two capsule links, the current one filled.
+   Always left-to-right, so EN stays before FA in both languages. */
+.lang-switch {
+  display: inline-flex;
+  direction: ltr;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-capsule);
+  background: var(--surface-alt);
+}
+.lang-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 38px;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.lang-option:hover,
+.lang-option:focus-visible {
+  color: var(--text);
+  text-decoration: none;
+  outline: none;
+}
+.lang-option.active {
+  background: var(--accent);
+  color: #06231f;
+}
+
 /* Profile menu (topbar) -- single avatar-style icon button that opens
    a GitHub-style dropdown with Change Password / Sign out, replacing
    the two separate always-visible topbar buttons. */
@@ -223,7 +351,7 @@ a:hover {
 .profile-dropdown {
   position: absolute;
   top: calc(100% + 8px);
-  right: 0;
+  inset-inline-end: 0;
   min-width: 200px;
   background: var(--surface-glass);
   backdrop-filter: blur(24px) saturate(160%);
@@ -277,7 +405,7 @@ a:hover {
   color: var(--text);
   font-family: var(--font-body);
   font-size: 14px;
-  text-align: left;
+  text-align: start;
   border-radius: var(--radius);
   cursor: pointer;
   transition: background 0.12s ease;
@@ -355,7 +483,7 @@ h2 {
     background 0.15s ease,
     border-color 0.15s ease,
     box-shadow 0.15s ease,
-    transform 0.1s ease;
+    transform var(--dur-spring) var(--spring);
   /* 44px is the standard minimum touch-target size -- applied at
      every screen size (not just mobile) since tablets and touch
      laptops need it too, and it doesn't hurt mouse-driven desktop use. */
@@ -366,7 +494,7 @@ h2 {
   text-decoration: none;
 }
 .btn:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.95);
 }
 .btn:focus-visible {
   outline: 2px solid var(--accent);
@@ -426,6 +554,13 @@ h2 {
   font-weight: 600;
   border-radius: var(--radius-md);
   padding: 9px 26px;
+  /* Opacity is listed so the button fades from its disabled look (0.4) to full when a change makes it usable. */
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    opacity var(--dur-swap) var(--ease-out),
+    transform var(--dur-spring) var(--spring);
 }
 .btn-apply:active:not(:disabled) {
   background: var(--accent-strong);
@@ -449,6 +584,47 @@ h2 {
 .btn-apply:disabled:hover {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+/* Apply Changes bar (dashboard): the button sits in a bar that stays pinned near the bottom of the screen while the
+   settings form is in view, so it is always in sight instead of far down a long form. At the end of the form it rests
+   in place. The bar is a glass strip like the popups, kept above the page (50) and below the popups (100), the profile
+   menu and the corner notifications (top of the screen). The bottom offset adds the safe area of phones. While the
+   button is usable it is filled accent (the faint outline stays only for the disabled look), so a pending change is
+   easy to see. The copy toast is lifted above the bar on the pages that have one (the :has() rule). */
+.apply-bar {
+  position: sticky;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 50;
+  margin-top: 16px;
+  padding: 10px;
+  background: var(--surface-glass);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  corner-shape: squircle;
+  box-shadow: var(--shadow-md);
+}
+.apply-bar .btn-apply {
+  display: block;
+  width: 100%;
+  text-align: center;
+}
+.apply-bar .btn-apply:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #06231f;
+  box-shadow: var(--shadow-sm);
+}
+.apply-bar .btn-apply:hover:not(:disabled),
+.apply-bar .btn-apply:active:not(:disabled) {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  color: #06231f;
+}
+body:has(.apply-bar) .toast {
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
 }
 
 /* Divider between the two subsections of the combined "Advanced:
@@ -542,7 +718,7 @@ input[type="number"] {
   color: var(--text);
   font-family: var(--font-body);
   font-size: 16px;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   min-height: 44px;
   transition: border-color 0.15s ease;
@@ -693,6 +869,8 @@ input[type="number"] {
 
 .link-box {
   display: flex;
+  /* A link and its QR button keep their order in right-to-left pages too. */
+  direction: ltr;
   gap: 8px;
   align-items: center;
   background: var(--bg);
@@ -734,6 +912,28 @@ input[type="number"] {
   width: 18px;
   height: 18px;
   display: block;
+}
+
+/* The Subscription URL link box with the Regenerate UUID button beside it: the box takes the free width and the
+   button is as tall as the box. Regenerate is destructive, so hover and keyboard focus use the danger color. */
+.link-row {
+  display: flex;
+  /* The link box and the Regenerate button keep their order (box first) in right-to-left pages too. */
+  direction: ltr;
+  gap: 8px;
+  align-items: stretch;
+  margin-top: 6px;
+}
+.link-row .link-box {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  margin-top: 0;
+}
+.regen-btn:hover,
+.regen-btn:focus-visible {
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 .toast {
@@ -797,11 +997,13 @@ input[type="number"] {
   width: 100%;
   max-width: 320px;
   text-align: center;
+  /* The card grows from the control that opened it: a script may set --origin-x and --origin-y (px, measured inside
+     the card) from that control. Without them the card grows from its center. */
+  transform-origin: var(--origin-x, 50%) var(--origin-y, 50%);
 }
-/* Popup open and close motion, same as Vexa Panel: the overlay and its
-   blur fade in, the card fades in while sliding up 6px (160ms). Closing
-   plays the same backwards. A transition cannot do this, because the
-   backdrop switches between display:none and display:flex. */
+/* Popup open and close motion (160ms): the overlay and its blur fade in, the card fades in while growing from 96% to
+   full size around its origin. Closing plays the same backwards. A transition cannot do this, because the backdrop
+   switches between display:none and display:flex. */
 .modal-backdrop.open .modal-box {
   animation: modal-card-in 0.16s ease-out;
 }
@@ -835,7 +1037,7 @@ input[type="number"] {
 @keyframes modal-card-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: scale(0.96);
   }
   to {
     opacity: 1;
@@ -849,7 +1051,7 @@ input[type="number"] {
   }
   to {
     opacity: 0;
-    transform: translateY(6px);
+    transform: scale(0.96);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -944,7 +1146,7 @@ input[type="number"] {
   transition:
     color 0.15s ease,
     background 0.15s ease,
-    transform 0.1s ease;
+    transform var(--dur-spring) var(--spring);
 }
 .icon-btn-inline:hover,
 .icon-btn-inline:focus-visible {
@@ -959,6 +1161,165 @@ input[type="number"] {
   width: 18px;
   height: 18px;
   display: block;
+}
+
+/* Section heading with a small button at its end (Modes: Manual Edit). The button is aligned to the top, so a
+   heading that wraps does not move it. */
+.heading-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+/* A small text button in the row (Manual Edit): pushed to the end of the row by the auto margin, and centered on the
+   first line of the heading by the negative block margins (a 40px button, a 26px heading line), so the row stays as
+   tall as the heading. */
+.heading-row .btn-small {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  margin-block: -7px;
+}
+
+/* Icon-only add button at the end of a section heading (Chain Config). A small 32px square, so it does not outweigh
+   the heading; a ::before extends the touch area to 44px. At rest it has a light accent tint and an accent icon, and the
+   hover and press tint comes from the state layer further down. Pushed to the end of the row by the auto margin and
+   centered on the first heading line by the negative block margins (a 32px button, a 26px heading line). */
+.heading-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  margin-inline-start: auto;
+  margin-block: -3px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  corner-shape: squircle;
+  background: var(--surface-alt);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-alt));
+  color: var(--accent);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    transform var(--dur-spring) var(--spring);
+}
+.heading-add-btn::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.heading-add-btn:hover,
+.heading-add-btn:focus-visible {
+  border-color: var(--accent);
+}
+.heading-add-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.heading-add-btn:active {
+  transform: scale(0.95);
+}
+.heading-add-btn svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+/* Shortcut card (dashboard, top): a full-width link to another page of the panel. An accent icon tile, the title and an
+   arrow at the end. The card is well above the 44px touch minimum. Hover and focus change the border, the press is a
+   small spring scale, and the arrow nudges toward the reading direction (the translate property composes with the
+   mirror transform that .icon-mirror sets, so Persian pages need only the sign flipped below). Only logical properties
+   are used for the layout. The tint on hover and press is a state layer like the one on .btn. */
+.shortcut-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  corner-shape: squircle;
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color 0.15s ease,
+    transform var(--dur-spring) var(--spring);
+}
+.shortcut-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  corner-shape: inherit;
+  background: currentColor;
+  opacity: var(--state, 0);
+  pointer-events: none;
+  transition: opacity var(--dur-swap) var(--ease-out);
+}
+.shortcut-card:hover,
+.shortcut-card:focus-visible {
+  border-color: var(--accent);
+  text-decoration: none;
+}
+.shortcut-card:hover {
+  --state: 0.05;
+}
+.shortcut-card:active {
+  --state: 0.08;
+  transform: scale(0.98);
+}
+.shortcut-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.shortcut-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  corner-shape: squircle;
+  background: var(--surface-alt);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-alt));
+  color: var(--accent);
+}
+.shortcut-icon svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+.shortcut-title {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.shortcut-arrow {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  display: block;
+  color: var(--text-muted);
+  transition:
+    color 0.15s ease,
+    translate var(--dur-spring) var(--spring);
+}
+.shortcut-card:hover .shortcut-arrow,
+.shortcut-card:focus-visible .shortcut-arrow {
+  color: var(--accent);
+  translate: 3px 0;
+}
+:root[dir="rtl"] .shortcut-card:hover .shortcut-arrow,
+:root[dir="rtl"] .shortcut-card:focus-visible .shortcut-arrow {
+  translate: -3px 0;
 }
 
 /* Danger confirm button (e.g. "Reset usage" modal's Yes) -- same
@@ -1202,7 +1563,7 @@ input[type="number"] {
 .notification-container {
   position: fixed;
   top: 20px;
-  right: 20px;
+  inset-inline-end: 20px;
   z-index: 300;
   display: flex;
   flex-direction: column;
@@ -1221,18 +1582,87 @@ input[type="number"] {
   corner-shape: squircle;
   padding: 12px 14px;
   box-shadow: var(--shadow-md);
+  /* Clips the timer line along the bottom edge to the rounded corners. */
+  position: relative;
+  overflow: hidden;
+  /* Keep equal to the auto-dismiss delay in showNotification() (views/dashboard.ejs). */
+  --notification-time: 4s;
   opacity: 0;
   transform: translateX(16px);
+  /* Leaving: 200ms, as long as the script waits before it removes the element. */
   transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
+    opacity 0.2s var(--ease-out),
+    transform 0.2s var(--ease-out);
 }
+/* Entering: the slide settles on the spring (it overshoots a little), the fade stays calm. */
 .notification.show {
   opacity: 1;
   transform: translateX(0);
+  transition:
+    opacity var(--dur-swap) var(--ease-out),
+    transform var(--dur-spring) var(--spring);
 }
 .notification-error {
   border-color: var(--danger);
+}
+/* Timer line: a 2px line along the bottom edge that shrinks over the time the message stays (transform only). It
+   starts when the message is added and pauses while the pointer is over it, because hovering also cancels the
+   auto-dismiss in the script. */
+.notification::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  height: 2px;
+  background: var(--accent);
+  opacity: 0.7;
+  transform-origin: left center;
+  animation: notification-timer var(--notification-time) linear forwards;
+}
+.notification-error::after {
+  background: var(--danger);
+}
+/* Notification kinds (Open 49): success (accent, also the default look above), error (danger) and off (muted, for a
+   state that was switched off, such as a disabled Chain Config). Each has an icon slot before the message, drawn in the
+   color of its kind, so a kind never relies on color alone. The icon is a .notification-icon holding an svg; the script
+   adds it. The flex row follows the text direction, so the icon sits at the start side in Persian pages too. */
+.notification-success {
+  border-color: var(--accent);
+}
+.notification-off {
+  border-color: var(--border);
+}
+.notification-off::after {
+  background: var(--text-muted);
+}
+.notification-icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--accent);
+}
+.notification-error .notification-icon {
+  color: var(--danger);
+}
+.notification-off .notification-icon {
+  color: var(--text-muted);
+}
+.notification-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.notification:hover::after {
+  animation-play-state: paused;
+}
+@keyframes notification-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
 }
 .notification-message {
   flex: 1;
@@ -1266,7 +1696,7 @@ input[type="number"] {
    for keyboard shortcuts so the steps stay easy to scan. */
 .step-list {
   margin: 8px 0 12px;
-  padding-left: 22px;
+  padding-inline-start: 22px;
   color: var(--text);
 }
 .step-list li {
@@ -1318,12 +1748,12 @@ input[type="number"] {
     background 0.15s ease,
     border-color 0.15s ease,
     color 0.15s ease,
-    transform 0.1s ease;
+    transform var(--dur-spring) var(--spring);
   /* Same 44px minimum touch target as .btn, at every screen size. */
   min-height: 44px;
 }
 .mode-toggle:active {
-  transform: scale(0.97);
+  transform: scale(0.95);
 }
 .mode-toggle:hover {
   border-color: var(--accent);
@@ -1357,6 +1787,42 @@ input[type="number"] {
   outline-offset: 2px;
 }
 
+/* The end of a label row (End date, Usage limit (GB)): the warning toggle and, for Usage, the Reset button side by
+   side. Flex follows the text direction, so the group sits at the end of the row in Persian pages too. */
+.field-label-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* The warning toggle is a .mode-toggle with only an icon in it, as small as the Reset button (.icon-btn-inline: a
+   26px square with an 18px icon). Two classes outrank the 44px height and the larger padding that .mode-toggle gets
+   (also on phones). Off it is quiet, on it is filled like the other selected chips. */
+.mode-toggle.warn-toggle {
+  flex-shrink: 0;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 4px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+}
+.mode-toggle.warn-toggle:not(.selected):hover {
+  color: var(--text);
+  background: var(--border-soft);
+}
+.mode-toggle.warn-toggle.selected {
+  background: var(--accent);
+  color: #06231f;
+}
+.warn-toggle-svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
 /* Info (i) icon (views/partials/infoTip.ejs) -- an explanation that
    stays out of the way until asked for. The icon is 16px but its hit
    area is 28px (44px is the touch minimum elsewhere; this sits inline
@@ -1369,7 +1835,8 @@ input[type="number"] {
   place-items: center;
   width: 28px;
   height: 28px;
-  margin: -6px -6px -6px 0;
+  margin: -6px 0;
+  margin-inline: 0 -6px;
   vertical-align: middle;
   border-radius: var(--radius-capsule);
   color: var(--text-muted);
@@ -1410,8 +1877,8 @@ input[type="number"] {
   width: max-content;
   max-width: 260px;
   padding: 10px 14px;
-  text-align: left;
-  white-space: normal;
+  text-align: start;
+  white-space: pre-line;
   overflow-wrap: anywhere;
   font-size: 13px;
   font-weight: 400;
@@ -1478,4 +1945,1023 @@ input[type="number"] {
   .info-tip-popup.closing {
     animation: none;
   }
+}
+
+/* Manual output selection popup (dashboard): wider than the other popups and left-aligned. Only the list
+   scrolls, so the title and the Confirm button stay on screen however many configs there are. */
+.output-box {
+  max-width: 480px;
+  max-height: calc(100vh - 40px);
+  display: flex;
+  flex-direction: column;
+  text-align: start;
+}
+.output-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin-top: 12px;
+  padding-inline-end: 4px;
+}
+.output-heading {
+  margin: 14px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.output-heading:first-child {
+  margin-top: 0;
+}
+/* One tickable row: the whole row is the click target, 44px high like the other touch targets. */
+.output-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 10px;
+  min-height: 44px;
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.output-row:hover {
+  background: var(--border-soft);
+}
+.output-row input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.output-row:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.output-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The protocol, transport, ALPN and fingerprint of a config, to tell apart names that look alike. */
+.output-row-detail {
+  direction: ltr;
+  text-align: start;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+:root[dir="rtl"] .output-row-detail {
+  text-align: right;
+}
+:root:lang(fa) .output-heading {
+  letter-spacing: 0;
+}
+
+/* Chain Config section (dashboard): one row per Chain Config with a status dot, the name and a three-dot menu.
+   Only logical properties are used, so the rows follow the text direction in Persian by themselves. */
+.chain-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  margin-bottom: 8px;
+  padding-block: 4px;
+  padding-inline: 14px 6px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  corner-shape: squircle;
+}
+.chain-dot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-capsule);
+  transition:
+    background-color var(--dur-swap) var(--ease-out),
+    opacity var(--dur-swap) var(--ease-out);
+}
+.chain-dot-on {
+  background: var(--accent);
+}
+.chain-dot-off {
+  background: var(--text-muted);
+  opacity: 0.5;
+}
+.chain-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.chain-menu {
+  position: relative;
+  flex-shrink: 0;
+}
+/* The three-dot button, 44px like the other touch targets. */
+.chain-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease,
+    transform var(--dur-spring) var(--spring);
+}
+.chain-menu-btn:hover,
+.chain-menu-btn:focus-visible {
+  color: var(--text);
+  background: var(--border-soft);
+  outline: none;
+}
+.chain-menu-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+/* The menu opens under the button, aligned to the end of the row. z-index 30 keeps it above the next rows and
+   below popups (100). */
+.chain-menu-list {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  inset-inline-end: 0;
+  z-index: 30;
+  min-width: 160px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  corner-shape: squircle;
+  box-shadow: var(--shadow-md);
+}
+.chain-menu-list.open {
+  display: block;
+  transform-origin: top right;
+  animation: chain-menu-in var(--dur-swap) var(--ease-out);
+}
+@keyframes chain-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chain-menu-list.open {
+    animation: none;
+  }
+}
+.chain-menu-item {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  text-align: start;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.chain-menu-item:hover,
+.chain-menu-item:focus-visible {
+  background: var(--border-soft);
+  outline: none;
+}
+.chain-menu-item-danger {
+  color: var(--danger);
+}
+/* The Add and Edit popup: a little wider than the plain confirm popups, with left-aligned (start) text. */
+.chain-box {
+  max-width: 420px;
+  text-align: start;
+}
+.chain-box .error {
+  margin: 12px 0 0;
+}
+
+/* On/off switch (Configuration information, at the end of its card head). The switch is a real checkbox, so the
+   form still posts it; the 44px label around the 46x26 track is the touch target. The thumb moves with a logical
+   property, so it travels the other way in Persian pages. */
+.switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 54px;
+  height: 44px;
+  margin: 0;
+  cursor: pointer;
+}
+.switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.switch-track {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  border-radius: var(--radius-capsule);
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+.switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  inset-inline-start: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-capsule);
+  background: var(--text-muted);
+  transition:
+    inset-inline-start var(--dur-spring) var(--spring),
+    background 0.15s ease;
+}
+.switch:hover .switch-track {
+  border-color: var(--accent);
+}
+.switch input:checked + .switch-track {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.switch input:checked + .switch-track::after {
+  inset-inline-start: 22px;
+  background: #06231f;
+}
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Content that folds away while its switch is off: the grid row grows from 0fr to 1fr, so the height animates without
+   a fixed value. The folded content is hidden (not focusable) once the fade has ended. The padding and the equal
+   negative margin keep the focus outline of a field inside from being clipped. */
+.collapsible {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--dur-swap) var(--ease-out),
+    opacity var(--dur-swap) var(--ease-out);
+}
+/* The field fades in a little after the card starts to unfold (the delays follow the order of the properties above). */
+.collapsible.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition-delay: 0s, 60ms;
+}
+.collapsible-inner {
+  min-height: 0;
+  overflow: hidden;
+  padding: 4px;
+  margin: -4px;
+  visibility: hidden;
+  transition: visibility 0.2s;
+}
+.collapsible.open .collapsible-inner {
+  visibility: visible;
+}
+@media (prefers-reduced-motion: reduce) {
+  .collapsible,
+  .collapsible-inner,
+  .switch-track,
+  .switch-track::after {
+    transition: none;
+  }
+}
+
+/* Advanced options (dashboard): one quiet card per setting, so the section reads as equal blocks instead of one run of
+   rows. A card has a head (the title with its (i) icon, and for Configuration information the on/off switch at the end)
+   and the field under it. The switch keeps its 44px touch area: its negative block margins let it overlap the card
+   padding, so every head is one line high. The card border turns accent while a field inside has focus. Only logical
+   properties are used, so the cards follow the text direction in Persian pages. */
+.setting-list {
+  display: grid;
+  gap: 12px;
+}
+.setting-card {
+  padding: 12px 14px 14px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  corner-shape: squircle;
+  transition: border-color 0.15s ease;
+}
+.setting-card:focus-within {
+  border-color: var(--accent);
+}
+.setting-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 26px;
+}
+.setting-head .switch {
+  margin-block: -9px;
+}
+.setting-title {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+.setting-head + input[type="text"] {
+  margin-top: 10px;
+}
+/* The small label of a field that sits inside a card under its title (Information text). */
+.setting-label {
+  margin: 12px 0 6px;
+  font-size: 12px;
+}
+
+/* Restore from file popup (dashboard). The popup reuses .output-box, .output-scroll and .output-row; this is only
+   the drop zone and the error line. The drop zone is a dashed target that lights up while a file is dragged over it.
+   Its children ignore the pointer, so moving over the text does not fire dragleave. The text is centered and nothing
+   here uses a left or right property, so Persian pages need no extra rule. */
+.restore-drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 96px;
+  padding: 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-muted);
+  background: var(--bg);
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-md);
+  corner-shape: squircle;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.restore-drop > * {
+  pointer-events: none;
+}
+.restore-drop:hover,
+.restore-drop:focus-visible,
+.restore-drop.dragging {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.restore-drop.dragging {
+  background: var(--surface-alt);
+}
+.restore-drop:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.output-scroll .error {
+  margin: 12px 0 0;
+}
+/* A disabled danger button keeps its color on hover, like .btn-apply above (.btn:disabled:hover would grey it). */
+.btn-danger:disabled:hover {
+  background: transparent;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* Export and Import card (dashboard): two tiles side by side (one column on phones). A tile has an accent icon, a title,
+   one line of text and a full-width button at its bottom, so both buttons line up even when the texts differ in length.
+   Classes for the markup: .backup-grid > .backup-tile > .backup-tile-icon (svg inside), .backup-tile-title,
+   .backup-tile-text, a .btn, and for the Import tile a .backup-drop-hint. While a file is dragged over the Import tile a
+   script adds .dragging: the border lights up and the hint covers the tile (the children ignore the pointer then, so
+   moving over them does not fire dragleave). .backup-notice is the secrets warning under the tiles. Only logical
+   properties are used, so Persian pages need no extra rule. */
+.backup-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 660px) {
+  .backup-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.backup-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  text-align: start;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  corner-shape: squircle;
+  transition: border-color 0.15s ease;
+}
+.backup-tile:hover,
+.backup-tile.dragging {
+  border-color: var(--accent);
+}
+.backup-tile-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 4px;
+  border-radius: var(--radius-md);
+  corner-shape: squircle;
+  background: var(--surface);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-alt));
+  color: var(--accent);
+}
+.backup-tile-icon svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+.backup-tile-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+}
+.backup-tile-text {
+  flex: 1;
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.backup-tile .btn {
+  display: block;
+  width: 100%;
+  text-align: center;
+}
+.backup-drop-hint {
+  display: none;
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--surface-alt);
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+}
+.backup-tile.dragging > * {
+  pointer-events: none;
+}
+.backup-tile.dragging .backup-drop-hint {
+  display: flex;
+  animation: swap-in var(--dur-swap) var(--ease-out);
+}
+.backup-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  corner-shape: squircle;
+}
+.backup-notice svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--warning);
+}
+
+/* Protocol radio list (Telegram Proxy page): one row per protocol with its hint under the name. The real radio stays in
+   the page but is hidden, so the keyboard and the form post keep working; the whole row is the click target. Only
+   logical properties are used, so the dot sits at the start side in Persian pages too. */
+.mode-list {
+  display: grid;
+  gap: 10px;
+}
+.mode-option {
+  position: relative;
+  display: block;
+  margin: 0;
+  cursor: pointer;
+}
+.mode-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.mode-body {
+  position: relative;
+  display: block;
+  min-height: 44px;
+  padding-block: 12px;
+  padding-inline: 46px 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  corner-shape: squircle;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+.mode-body::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 16px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  border: 2px solid var(--text-muted);
+  border-radius: 50%;
+  transition: border-color var(--dur-swap) var(--ease-out);
+}
+/* The dot inside the ring: always there, scaled to nothing, and grown from its center on the spring when the radio is
+   chosen. It is centered on the ring (a pseudo-element box is content-box, so the 16px ring is 20px wide with its
+   border). */
+.mode-body::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 21px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: scale(0);
+  transition: transform var(--dur-spring) var(--spring);
+}
+.mode-body strong {
+  display: block;
+  font-weight: 500;
+  color: var(--text);
+}
+.mode-body small {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.mode-option:hover .mode-body {
+  border-color: var(--accent);
+}
+.mode-option input:checked + .mode-body {
+  border-color: var(--accent);
+  background: var(--surface-alt);
+}
+.mode-option input:checked + .mode-body::before {
+  border-color: var(--accent);
+}
+.mode-option input:checked + .mode-body::after {
+  transform: scale(1);
+}
+.mode-option input:focus-visible + .mode-body {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* The small Copy button after a value (Telegram Proxy page): a gap from the value, at the start side of the text. */
+.btn-copy {
+  margin-inline-start: 8px;
+}
+
+/* The server log (Telegram Proxy page): a fixed-height box that scrolls, in a monospace font. Log lines are always
+   left-to-right text, also in Persian pages. The tools row holds the source filter and the buttons. */
+.log-box {
+  height: 320px;
+  margin: 12px 0 0;
+  padding: 12px;
+  overflow: auto;
+  direction: ltr;
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  corner-shape: squircle;
+}
+.log-box:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.log-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.log-tools select {
+  width: auto;
+  min-width: 140px;
+}
+
+/* A client in the Clients list (Telegram Proxy page): the country flag and the IP on one line. The flag is a small
+   image from an inline data URI that comes with the page data; a client whose flag is not in memory yet shows no image.
+   The row keeps its order (flag first) in Persian pages because the flex row follows the text direction. */
+.client {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.client code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.flag {
+  flex-shrink: 0;
+  width: 24px;
+  height: 18px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid var(--border-soft);
+}
+
+/* State layer (Open 47) for buttons, chips and the small icon buttons: a tint of the element's own text color laid
+   over its fill, 8% on hover and 10% while pressed, so every variant (filled, outlined, quiet) gets the same feedback
+   without a color list per state. It is a pseudo-element, so the background shorthands of the variants cannot erase
+   it. A disabled button gets none. --state is the opacity; the press itself is the spring scale on each element. */
+.btn,
+.icon-btn-inline,
+.heading-add-btn,
+.chain-menu-btn {
+  position: relative;
+}
+.btn::after,
+.mode-toggle::after,
+.icon-btn-inline::after,
+.heading-add-btn::after,
+.chain-menu-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  corner-shape: inherit;
+  background: currentColor;
+  opacity: var(--state, 0);
+  pointer-events: none;
+  transition: opacity var(--dur-swap) var(--ease-out);
+}
+.btn:hover:not(:disabled),
+.mode-toggle:hover,
+.icon-btn-inline:hover,
+.heading-add-btn:hover,
+.chain-menu-btn:hover {
+  --state: 0.08;
+}
+.btn:active:not(:disabled),
+.mode-toggle:active,
+.icon-btn-inline:active,
+.heading-add-btn:active,
+.chain-menu-btn:active {
+  --state: 0.1;
+}
+.chain-menu-btn:active {
+  transform: scale(0.92);
+}
+
+/* Page entrance (Open 47): a script adds .enter to a page's .container once per browser session, and each child of
+   it then rises like .rise, one after another. The delay steps by the position of the child and stops growing after
+   the fifth, so a long page never waits. CSS only and backwards fill, so nothing stays hidden. */
+.enter > * {
+  animation: rise var(--dur-enter) var(--ease-out) backwards;
+  animation-delay: calc(5 * var(--stagger));
+}
+.enter > :nth-child(1) {
+  animation-delay: 0s;
+}
+.enter > :nth-child(2) {
+  animation-delay: var(--stagger);
+}
+.enter > :nth-child(3) {
+  animation-delay: calc(2 * var(--stagger));
+}
+.enter > :nth-child(4) {
+  animation-delay: calc(3 * var(--stagger));
+}
+.enter > :nth-child(5) {
+  animation-delay: calc(4 * var(--stagger));
+}
+
+/* Mode chips (dashboard): the corners are small at rest and round up to a pill while the chip is selected or pressed,
+   on the spring. 22px is half the 44px chip height; a larger value would reach the pill shape almost at once. */
+.mode-grid .mode-toggle {
+  border-radius: var(--radius-sm);
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform var(--dur-spring) var(--spring),
+    border-radius var(--dur-spring) var(--spring);
+}
+.mode-grid .mode-toggle.selected,
+.mode-grid .mode-toggle:active {
+  border-radius: 22px;
+}
+
+/* A short sideways shake for an action that was refused (a script adds and removes .shake). */
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+.shake {
+  animation: shake 0.3s var(--ease-out);
+}
+
+/* Chain Config rows: a new row slides in and a deleted row fades out before the script removes it. Transform and
+   opacity only, so no layout property is animated. */
+@keyframes chain-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes chain-row-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(12px) scale(0.98);
+  }
+}
+.chain-row-enter {
+  animation: chain-row-in var(--dur-swap) var(--ease-out);
+}
+.chain-row-leave {
+  animation: chain-row-out var(--dur-swap) var(--ease-out) forwards;
+}
+
+/* The plus icon of the Chain Config heading turns a quarter on hover and keyboard focus. */
+.heading-add-btn svg {
+  transition: transform var(--dur-spring) var(--spring);
+}
+.heading-add-btn:hover svg,
+.heading-add-btn:focus-visible svg {
+  transform: rotate(90deg);
+}
+
+/* The row menu grows from its end corner, which is the left one in Persian pages. */
+:root[dir="rtl"] .chain-menu-list.open {
+  transform-origin: top left;
+}
+
+/* Apply Changes: when a change makes it usable, a brief accent ring spreads out and fades (its fade from the disabled
+   look is the opacity transition on .btn-apply). Only this button, so the Telegram Proxy buttons stay still. */
+@keyframes apply-ready {
+  from {
+    box-shadow: 0 0 0 0 rgba(51, 217, 196, 0.5);
+  }
+  to {
+    box-shadow: 0 0 0 6px rgba(51, 217, 196, 0);
+  }
+}
+#applyBtn:not(:disabled) {
+  animation: apply-ready 0.5s var(--ease-out);
+}
+
+/* Link boxes (the Subscription URL on the dashboard): after a copy a script adds .copied for a moment, and the box
+   flashes with the accent border and a soft tint, easing in and out. The plain background line is the fallback for
+   browsers without color-mix(). */
+.link-box {
+  transition:
+    border-color var(--dur-swap) var(--ease-out),
+    background-color var(--dur-swap) var(--ease-out);
+}
+.link-box.copied {
+  border-color: var(--accent);
+  background: var(--surface-alt);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+}
+
+/* The Regenerate icon turns half a turn on hover and keyboard focus. */
+.regen-btn svg {
+  transition: transform var(--dur-spring) var(--spring);
+}
+.regen-btn:hover svg,
+.regen-btn:focus-visible svg {
+  transform: rotate(180deg);
+}
+
+/* Status badge with a live dot (Telegram Proxy page, the Connection badge). The dot sits at the start side of the
+   text. While the status is healthy (Active) a ring spreads from the dot and fades every 2s; any other status keeps a
+   still dot. Transform and opacity only. A page adds .health-badge-pulse next to the .health-badge classes. */
+.health-badge-pulse {
+  position: relative;
+  padding-inline-start: 24px;
+}
+.health-badge-pulse::before,
+.health-badge-pulse::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 10px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.health-badge-pulse::after {
+  opacity: 0;
+}
+.health-badge-pulse.health-healthy::after {
+  animation: status-pulse 2s var(--ease-out) infinite;
+}
+@keyframes status-pulse {
+  from {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.8);
+  }
+}
+
+/* Content swap: a button label, or an icon that replaces it, fades in over 180ms when a script swaps it (the Copy
+   buttons show a check for a moment after a copy). .copy-check sizes that check icon next to text. */
+@keyframes swap-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.swap-in {
+  animation: swap-in var(--dur-swap) var(--ease-out);
+}
+.copy-check {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+
+/* New lines of the server log (Telegram Proxy page) fade in: a script wraps the lines that were not there before in
+   .log-new. Opacity only, because the lines are inline text inside the pre. */
+.log-new {
+  animation: swap-in var(--dur-enter) var(--ease-out);
+}
+
+/* Subscription page endpoint cards (Open 47): the details content unfolds in height and fades while the card opens and
+   closes. This uses ::details-content and interpolate-size, so only browsers that have them animate (the rest open and
+   close at once, as before). A layout property is animated here on purpose: a card unfolds once, on a click. */
+@supports selector(::details-content) {
+  .endpoint-card {
+    interpolate-size: allow-keywords;
+  }
+  .endpoint-card::details-content {
+    height: 0;
+    opacity: 0;
+    overflow: clip;
+    transition:
+      height var(--dur-spring) var(--ease-out),
+      opacity var(--dur-swap) var(--ease-out),
+      content-visibility var(--dur-spring) allow-discrete;
+  }
+  .endpoint-card[open]::details-content {
+    height: auto;
+    opacity: 1;
+  }
+  /* The CSS guard for reduced motion does not match ::details-content, so it is repeated here. */
+  @media (prefers-reduced-motion: reduce) {
+    .endpoint-card::details-content {
+      transition: none;
+    }
+  }
+}
+
+/* The rows of an open card rise one after another, 40ms apart (the link box first). An animation starts again each time
+   the card opens, because the rows are not drawn while it is closed. Transform and opacity only. */
+@keyframes unfold-row {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.endpoint-card[open] > .link-box,
+.endpoint-card[open] > p,
+.endpoint-card[open] .detail-row {
+  animation: unfold-row var(--dur-spring) var(--ease-out) backwards;
+}
+.endpoint-card[open] .detail-row:nth-child(1) {
+  animation-delay: 40ms;
+}
+.endpoint-card[open] .detail-row:nth-child(2) {
+  animation-delay: 80ms;
+}
+.endpoint-card[open] .detail-row:nth-child(3) {
+  animation-delay: 120ms;
+}
+.endpoint-card[open] .detail-row:nth-child(4) {
+  animation-delay: 160ms;
+}
+.endpoint-card[open] > p {
+  animation-delay: 200ms;
+}
+
+/* Login page (Open 47): the card rises on the spring (a page script adds .rise once per browser session, like the page
+   entrance elsewhere), and a failed-password message shakes once. The shake needs no script: the message exists only
+   when the page is drawn after a failed attempt. */
+.login-card.rise {
+  animation-timing-function: var(--spring);
+}
+.login-card .error {
+  animation: shake 0.3s var(--ease-out);
+}
+
+/* Right-to-left (Persian) pages. Most of the layout follows the text direction by itself (flex rows, grids,
+   text-align: start, inset-inline-end); only what a logical property cannot express is set here. */
+
+/* Links, paths and codes stay left-to-right, also inside Persian sentences. */
+code {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+:root[dir="rtl"] .profile-dropdown {
+  transform-origin: top left;
+}
+/* Notifications sit in the left corner and slide in from the left. */
+:root[dir="rtl"] .notification {
+  transform: translateX(-16px);
+}
+:root[dir="rtl"] .notification.show {
+  transform: translateX(0);
+}
+:root[dir="rtl"] .notification::after {
+  transform-origin: right center;
+}
+/* Arrow icons that point in the reading direction are mirrored. */
+:root[dir="rtl"] .icon-mirror {
+  transform: scaleX(-1);
+}
+/* Spacing between letters breaks the joined Persian script. */
+:root:lang(fa) .health-badge {
+  letter-spacing: 0;
 }

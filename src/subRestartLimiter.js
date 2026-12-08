@@ -1,6 +1,6 @@
 // Lets a VPN client's own subscription-link refresh trigger an xray
 // restart, capped at MAX_RESTARTS_PER_WINDOW per rolling window. This
-// exists because a stuck protocol (see docs/problem.md) only ever
+// exists because a stuck protocol (see docs/how-program-work.md, section 8) only ever
 // gets fixed today by a manual settings save that happens to restart
 // xray -- this gives the same fix to the user whose client refreshes
 // its subscription, without a scheduled/automatic restart and

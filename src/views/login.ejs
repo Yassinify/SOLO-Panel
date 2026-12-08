@@ -2,16 +2,29 @@
 <div class="login-shell">
   <div class="card login-card">
     <h1 class="brand" style="margin-bottom:4px; font-size:26px;">SOLO<span>Panel</span></h1>
-    <p class="muted" style="margin:0 0 20px;">Sign in to manage your panel.</p>
+    <p class="muted" style="margin:0 0 20px;"><%= t('login.intro') %></p>
     <% if (error) { %>
       <p class="error"><%= error %></p>
     <% } %>
     <form method="POST" action="/login">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
-      <label>Password</label>
+      <label><%= t('login.password') %></label>
       <input type="password" name="password" required autofocus />
-      <button type="submit" class="btn btn-accent" style="width:100%; margin-top:20px;">Sign in</button>
+      <button type="submit" class="btn btn-accent" style="width:100%; margin-top:20px;"><%= t('login.submit') %></button>
     </form>
   </div>
+  <%# Card entrance, once per browser session. Without usable storage there is no entrance. %>
+  <script>
+    (function () {
+      try {
+        if (sessionStorage.getItem('enter:login')) return;
+        sessionStorage.setItem('enter:login', '1');
+      } catch (e) {
+        return;
+      }
+      var card = document.currentScript.parentNode.querySelector('.login-card');
+      if (card) card.classList.add('rise');
+    })();
+  </script>
 </div>
 <%- include('partials/footer') %>

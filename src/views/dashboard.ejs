@@ -1,38 +1,54 @@
 <%- include('partials/header', { loggedIn: loggedIn, csrfToken: csrfToken }) %>
 <div class="container">
-  <div style="margin-bottom:20px;">
-    <a class="btn btn-accent btn-block" href="/panel/telproxy" target="_blank" rel="noopener">SOLO Proxy</a>
-  </div>
+  <a class="shortcut-card" href="/panel/telproxy" target="_blank" rel="noopener">
+    <span class="shortcut-icon">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6 12 3.269 3.125A59.769 59.769 0 0 1 21.485 12 59.768 59.768 0 0 1 3.27 20.875L5.999 12Zm0 0h7.5" />
+      </svg>
+    </span>
+    <span class="shortcut-title"><%= t('telproxy.title') %></span>
+    <svg class="shortcut-arrow icon-mirror" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+    </svg>
+  </a>
   <% if (dataDirWarning) { %>
     <div class="card card-danger">
-      <p style="margin:0 0 10px;"><strong>⚠️ Persistent storage isn't configured.</strong> Without a Railway Volume, your admin password, generated links, and settings will be deleted on every redeploy.</p>
-      <p style="margin:0 0 6px; font-weight:600;">To fix this, attach a Volume to this service:</p>
+      <p style="margin:0 0 10px;"><strong>⚠️ <%= t('dashboard.storage.title') %></strong> <%= t('dashboard.storage.body') %></p>
+      <p style="margin:0 0 6px; font-weight:600;"><%= t('dashboard.storage.fixIntro') %></p>
       <ol class="step-list">
-        <li><code>⌘K</code> / <code>Ctrl+K</code> (Command Palette) → search “volume” → <strong>New Volume</strong></li>
-        <li>or right-click the service on the project canvas → <strong>Attach Volume</strong> / <strong>New Volume</strong></li>
+        <li><code>⌘K</code> / <code>Ctrl+K</code> <%= t('dashboard.storage.step1Mid') %> <strong>New Volume</strong></li>
+        <li><%= t('dashboard.storage.step2Pre') %> <strong>Attach Volume</strong> / <strong>New Volume</strong></li>
       </ol>
-      <p class="muted" style="margin:0;">Use <code>/data</code> as the mount path (the panel detects it automatically). Redeploy afterward.</p>
+      <p class="muted" style="margin:0;"><%= t('dashboard.storage.mountPre') %> <code>/data</code> <%= t('dashboard.storage.mountPost') %></p>
     </div>
   <% } %>
 
   <% if (modesError) { %>
     <div class="card card-danger">
-      <p style="margin:0;"><strong>Couldn't apply mode changes.</strong> At least one option must stay enabled in each section (<%= modesError.map((d) => d.charAt(0).toUpperCase() + d.slice(1)).join(', ') %>). No changes were made.</p>
+      <p style="margin:0;"><strong><%= t('dashboard.modesError.title') %></strong> <%= t('dashboard.modesError.body', { sections: modesError.map((dim) => t('dashboard.dimension.' + dim)).join(t('common.listSeparator')) }) %></p>
     </div>
   <% } %>
 
   <div class="card">
     <label class="sub-header-row">
-      <span>Subscription URL<%- include('partials/infoTip', { text: 'Add this one link to your client app (v2rayNG, Hiddify and others). The app loads every available server from it, and refreshing it picks up changes. Open it in a browser to see a status page.' }) %></span>
+      <span><%= t('dashboard.subscriptionUrl') %><%- include('partials/infoTip', { text: t('dashboard.subscriptionUrlTip') }) %></span>
       <% if (location.iso2) { %>
-        <img class="location-flag" src="https://flagcdn.com/<%= location.iso2 %>.svg" width="20" alt="<%= location.name %> flag" style="display:block; border-radius:2px; flex-shrink:0; height:auto;">
+        <img class="location-flag" src="https://flagcdn.com/<%= location.iso2 %>.svg" width="20" alt="<%= t('subscription.flagAlt', { name: location.name }) %>" style="display:block; border-radius:2px; flex-shrink:0; height:auto;">
       <% } else { %>
         <span><%= location.flag %></span>
       <% } %>
     </label>
-    <div class="link-box">
-      <code id="sub-all" class="muted" tabindex="0" role="button" aria-label="Copy subscription URL to clipboard" title="Click to copy" onclick="copyLink('sub-all')"><%= subLink %></code>
-      <button type="button" class="btn btn-small qr-icon-btn" title="Show QR" aria-label="Show QR code for subscription link" onclick="showQr('sub-all')"><%- qrIconSvg %></button>
+    <div class="link-row">
+      <div class="link-box">
+        <code id="sub-all" class="muted" tabindex="0" role="button" aria-label="<%= t('subscription.copyUrlAria') %>" title="<%= t('common.copyHint') %>" onclick="copyLink('sub-all')"><%= subLink %></code>
+        <button type="button" class="btn btn-small qr-icon-btn" title="<%= t('common.showQr') %>" aria-label="<%= t('subscription.qrUrlAria') %>" onclick="showQr('sub-all')"><%- qrIconSvg %></button>
+      </div>
+      <%# Opens the existing Regenerate UUID confirm popup. %>
+      <button type="button" class="btn btn-small qr-icon-btn regen-btn" title="<%= t('dashboard.regenerate') %>" aria-label="<%= t('dashboard.regenerate') %>" onclick="openRegenerateModal()">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+        </svg>
+      </button>
     </div>
   </div>
 
@@ -41,18 +57,12 @@
     <form method="POST" action="/panel/settings/advanced" id="advancedForm">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
-      <h3 style="margin-bottom:8px;">Modes<%- include('partials/infoTip', { text: 'Choose which kinds of connections are offered to client apps. Each group needs at least one option turned on. Changing a mode restarts the proxy engine, and clients must refresh the subscription.' }) %></h3>
-      <%
-        // Short explanation per Modes group, shown behind its info (i) icon.
-        const modeTips = {
-          protocol: 'The proxy protocol of each connection. Turn one off if your client app does not support it.',
-          transport: 'How traffic travels over the HTTPS connection. Each enabled option adds its own links, so turn off the ones your client app does not support.',
-          alpn: 'The HTTP version the client announces when it connects. Each enabled value adds its own set of links. Combinations known not to connect are left out automatically.',
-          fingerprint: 'The browser the client pretends to be during the TLS handshake, so its traffic looks like that browser. Each enabled value adds its own set of links.',
-        };
-      %>
+      <div class="heading-row">
+        <h3 style="margin-bottom:8px;"><%= t('dashboard.modes') %><%- include('partials/infoTip', { text: t('dashboard.modesTip') }) %></h3>
+        <button type="button" class="btn btn-small" onclick="openOutputModal()"><%= t('dashboard.manualEdit') %></button>
+      </div>
       <% Object.entries(modeDimensions).forEach(([dimension, values]) => { %>
-        <label style="text-transform: capitalize;"><%= dimension %><% if (modeTips[dimension]) { %><%- include('partials/infoTip', { text: modeTips[dimension] }) %><% } %></label>
+        <label style="text-transform: capitalize;"><%= t('dashboard.dimension.' + dimension) %><%- include('partials/infoTip', { text: t('dashboard.modeTip.' + dimension) }) %></label>
         <div class="mode-grid">
           <% values.forEach((value) => { %>
             <label class="mode-toggle<%= modeState[dimension][value] ? ' selected' : '' %>">
@@ -65,56 +75,176 @@
 
       <hr class="section-divider">
 
-      <h3 style="margin-bottom:8px;">Time &amp; usage limits<%- include('partials/infoTip', { text: 'Optional limits for the whole subscription. When the end date passes or the usage cap is used up, the proxy stops serving until you raise the limit or reset usage. No end date or an empty usage field means unlimited. Usage counts upload and download together and updates about every 30 seconds.' }) %></h3>
+      <h3 style="margin-bottom:8px;"><%= t('dashboard.limits') %><%- include('partials/infoTip', { text: t('dashboard.limitsTip') }) %></h3>
       <div class="form-row">
         <div style="flex:1; min-width:140px;">
-          <label>End date</label>
+          <div class="field-label-row">
+            <label><%= t('dashboard.endDate') %></label>
+            <span class="field-label-actions">
+              <label class="mode-toggle warn-toggle<%= warnDays ? ' selected' : '' %>" title="<%= t('dashboard.warnDaysShow') %>">
+                <input type="checkbox" name="warn_days" aria-label="<%= t('dashboard.warnDaysShow') %>" <%= warnDays ? 'checked' : '' %>>
+                <svg class="warn-toggle-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+                </svg>
+              </label>
+            </span>
+          </div>
           <button type="button" class="date-trigger" id="endDateTrigger" onclick="openCalendar()">
-            <span id="endDateLabel">Unlimited</span>
+            <span id="endDateLabel"><%= t('common.unlimited') %></span>
             <svg class="date-trigger-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
           </button>
           <input type="hidden" name="end_date" id="endDateInput" value="<%= limitEndDate %>">
         </div>
         <div style="flex:1; min-width:140px;">
           <div class="field-label-row">
-            <label>Usage limit (GB)</label>
-            <button type="button" class="icon-btn-inline" onclick="openResetUsageModal()" title="Reset usage" aria-label="Reset usage">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12c0-1.232-.046-2.453-.138-3.662a4.006 4.006 0 0 0-3.7-3.7 48.678 48.678 0 0 0-7.324 0 4.006 4.006 0 0 0-3.7 3.7c-.017.22-.032.441-.046.662M19.5 12l3-3m-3 3-3-3m-12 3c0 1.232.046 2.453.138 3.662a4.006 4.006 0 0 0 3.7 3.7 48.656 48.656 0 0 0 7.324 0 4.006 4.006 0 0 0 3.7-3.7c.017-.22.032-.441.046-.662M4.5 12l3 3m-3-3-3 3" />
-              </svg>
-            </button>
+            <label><%= t('dashboard.usageLimitGb') %></label>
+            <span class="field-label-actions">
+              <label class="mode-toggle warn-toggle<%= warnUsage ? ' selected' : '' %>" title="<%= t('dashboard.warnUsageShow') %>">
+                <input type="checkbox" name="warn_usage" aria-label="<%= t('dashboard.warnUsageShow') %>" <%= warnUsage ? 'checked' : '' %>>
+                <svg class="warn-toggle-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+                </svg>
+              </label>
+              <button type="button" class="icon-btn-inline" onclick="openResetUsageModal()" title="<%= t('dashboard.resetUsage') %>" aria-label="<%= t('dashboard.resetUsage') %>">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12c0-1.232-.046-2.453-.138-3.662a4.006 4.006 0 0 0-3.7-3.7 48.678 48.678 0 0 0-7.324 0 4.006 4.006 0 0 0-3.7 3.7c-.017.22-.032.441-.046.662M19.5 12l3-3m-3 3-3-3m-12 3c0 1.232.046 2.453.138 3.662a4.006 4.006 0 0 0 3.7 3.7 48.656 48.656 0 0 0 7.324 0 4.006 4.006 0 0 0 3.7-3.7c.017-.22.032-.441.046-.662M4.5 12l3 3m-3-3-3 3" />
+                </svg>
+              </button>
+            </span>
           </div>
-          <input type="number" name="usage_gb" min="0.01" step="0.01" placeholder="Unlimited" value="<%= limitUsageGB %>">
+          <input type="number" name="usage_gb" min="0.01" step="0.01" placeholder="<%= t('common.unlimited') %>" value="<%= limitUsageGB %>">
+        </div>
+      </div>
+      <%# The warning buttons (beside End date and Usage limit) are checkboxes, absent when off. The hidden marker tells the server they were on the page. %>
+      <input type="hidden" name="warnings_form" value="1">
+
+      <hr class="section-divider">
+
+      <h3 style="margin-bottom:8px;"><%= t('dashboard.speedLimit') %><%- include('partials/infoTip', { text: t('dashboard.speedLimitTip') }) %></h3>
+      <div class="form-row">
+        <div style="flex:1; min-width:140px;">
+          <label><%= t('dashboard.uploadSpeedKbs') %></label>
+          <input type="number" name="speed_up_kbs" min="1" step="1" placeholder="<%= t('common.unlimited') %>" value="<%= speedLimitUpKbs %>">
+        </div>
+        <div style="flex:1; min-width:140px;">
+          <label><%= t('dashboard.downloadSpeedKbs') %></label>
+          <input type="number" name="speed_down_kbs" min="1" step="1" placeholder="<%= t('common.unlimited') %>" value="<%= speedLimitDownKbs %>">
         </div>
       </div>
 
       <hr class="section-divider">
 
-      <h3 style="margin-bottom:8px;">Advanced options<%- include('partials/infoTip', { text: 'Simplified config names shows short server names like VLESS - 01 in client apps instead of the full name. Only the names change; the connections stay the same.' }) %></h3>
-      <div class="mode-grid">
-        <label class="mode-toggle<%= simpleRemarks ? ' selected' : '' %>">
-          <input type="checkbox" name="simple_remarks" <%= simpleRemarks ? 'checked' : '' %>>
-          Simplified config names
-        </label>
+      <h3 style="margin-bottom:12px;"><%= t('dashboard.advanced') %><%- include('partials/infoTip', { text: t('dashboard.advancedTip') }) %></h3>
+
+      <%# One card per setting. Configuration information has its on/off switch at the end of the head; its text field folds away while it is off (still posted, so the text is kept). %>
+      <div class="setting-list">
+        <div class="setting-card">
+          <div class="setting-head">
+            <span class="setting-title"><%= t('dashboard.info') %><%- include('partials/infoTip', { text: t('dashboard.infoTip') }) %></span>
+            <label class="switch">
+              <input type="checkbox" role="switch" name="show_info" id="showInfoInput" aria-label="<%= t('dashboard.infoShow') %>" <%= showInfo ? 'checked' : '' %>>
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
+          </div>
+          <div class="collapsible<%= showInfo ? ' open' : '' %>" id="infoCollapsible">
+            <div class="collapsible-inner">
+              <label class="setting-label"><%= t('dashboard.infoText') %><%- include('partials/infoTip', { text: t('dashboard.infoTextTip') }) %></label>
+              <input type="text" name="info_template" id="infoTemplateInput" maxlength="200" spellcheck="false" autocomplete="off" dir="ltr" aria-label="<%= t('dashboard.infoText') %>" placeholder="<%= defaultInfoTemplate %>" value="<%= infoTemplate !== defaultInfoTemplate ? infoTemplate : '' %>">
+            </div>
+          </div>
+        </div>
+
+        <div class="setting-card">
+          <div class="setting-head">
+            <span class="setting-title"><%= t('dashboard.configName') %><%- include('partials/infoTip', { text: t('dashboard.configNameTip') }) %></span>
+          </div>
+          <input type="text" name="config_name_template" id="configNameInput" maxlength="200" spellcheck="false" autocomplete="off" dir="ltr" aria-label="<%= t('dashboard.configName') %>" placeholder="<%= defaultConfigNameTemplate %>" value="<%= configNameTemplate !== defaultConfigNameTemplate ? configNameTemplate : '' %>">
+        </div>
+
+        <div class="setting-card">
+          <div class="setting-head">
+            <span class="setting-title"><%= t('dashboard.subscriptionName') %><%- include('partials/infoTip', { text: t('dashboard.subscriptionNameTip') }) %></span>
+          </div>
+          <input type="text" name="subscription_name" id="subscriptionNameInput" maxlength="200" spellcheck="false" autocomplete="off" dir="ltr" aria-label="<%= t('dashboard.subscriptionName') %>" placeholder="<%= defaultSubscriptionNameTemplate %>" value="<%= subscriptionNameTemplate !== defaultSubscriptionNameTemplate ? subscriptionNameTemplate : '' %>">
+        </div>
       </div>
 
-      <button type="submit" id="applyBtn" class="btn btn-apply btn-block" style="margin-top:16px;" disabled>Apply Changes</button>
+      <div class="apply-bar">
+        <button type="submit" id="applyBtn" class="btn btn-apply btn-block" disabled><%= t('dashboard.apply') %></button>
+      </div>
     </form>
 
     <hr class="section-divider">
 
-    <h3 style="margin-bottom:8px;">Rotate links<%- include('partials/infoTip', { text: 'Use this when a link is blocked or has leaked. Every endpoint gets a new path and new credentials, so old links and saved client configs stop working until each client refreshes the subscription. The subscription URL, usage and limits stay the same, and the proxy engine restarts briefly. It does not change the server IP or domain, so it will not help if those are blocked.' }) %></h3>
-    <button type="button" class="btn btn-danger btn-block" onclick="openRotateModal()">Rotate links</button>
+    <%# Chain Config section: outside advancedForm, because its endpoints save at once (Apply Changes does not apply here). %>
+    <div class="heading-row">
+      <h3 style="margin-bottom:8px;"><%= t('dashboard.chain') %><%- include('partials/infoTip', { text: t('dashboard.chainTip') }) %></h3>
+      <button type="button" class="heading-add-btn" id="chainAddBtn" title="<%= t('dashboard.chainAdd') %>" aria-label="<%= t('dashboard.chainAdd') %>">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+        </svg>
+      </button>
+    </div>
+    <div id="chainSection">
+      <div id="chainList"></div>
+      <p class="muted" id="chainEmpty" style="margin:0; text-align:center;" hidden><%= t('dashboard.chainEmpty') %></p>
+    </div>
   </div>
+
+  <%# Backup card: two tiles (Export, Import) and the secrets notice under them. Export is a plain link to the download route; Import opens the restore popup. The Import tile also takes a dropped file (script below). %>
+  <div class="card">
+    <h3 style="margin-bottom:12px;"><%= t('dashboard.backup') %><%- include('partials/infoTip', { text: t('dashboard.backupTip') }) %></h3>
+    <div class="backup-grid">
+      <div class="backup-tile">
+        <span class="backup-tile-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+        </span>
+        <span class="backup-tile-title"><%= t('dashboard.backupExportTitle') %></span>
+        <p class="backup-tile-text"><%= t('dashboard.backupExportText') %></p>
+        <a class="btn" href="/panel/backup/export"><%= t('dashboard.backupExportAll') %></a>
+      </div>
+      <div class="backup-tile" id="backupImportTile">
+        <span class="backup-tile-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+          </svg>
+        </span>
+        <span class="backup-tile-title"><%= t('dashboard.backupImportTitle') %></span>
+        <p class="backup-tile-text"><%= t('dashboard.backupImportText') %></p>
+        <button type="button" class="btn" onclick="openRestoreModal()"><%= t('dashboard.restoreOpen') %></button>
+        <span class="backup-drop-hint" aria-hidden="true"><%= t('dashboard.backupDropHint') %></span>
+      </div>
+    </div>
+    <p class="backup-notice">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+      </svg>
+      <span><%= t('dashboard.backupWarning') %></span>
+    </p>
+  </div>
+  <%# Page entrance, once per browser session (the reload after Apply Changes or a restore does not replay it). This script is the last child of the container, so it does not shift the position of the cards that the entrance delays follow. Without usable storage there is no entrance. %>
+  <script>
+    (function () {
+      try {
+        if (sessionStorage.getItem('enter:dashboard')) return;
+        sessionStorage.setItem('enter:dashboard', '1');
+      } catch (e) {
+        return;
+      }
+      document.currentScript.parentNode.classList.add('enter');
+    })();
+  </script>
 </div>
 
 <div class="modal-backdrop" id="confirm-modal" onclick="if(event.target===this) closeConfirmModal()">
   <div class="modal-box">
-    <h3>Apply changes?</h3>
-    <p class="muted">This saves your mode selections and time/usage limits. If any mode changed, affected proxy engines will restart and you'll need to update your subscription in your client app afterwards.</p>
+    <h3><%= t('dashboard.confirmTitle') %></h3>
+    <p class="muted"><%= t('dashboard.confirmBody') %></p>
     <div class="modal-actions">
-      <button type="button" class="btn btn-tertiary" onclick="closeConfirmModal()">Cancel</button>
-      <button type="button" class="btn btn-apply" onclick="confirmApply()">Apply Changes</button>
+      <button type="button" class="btn btn-tertiary" onclick="closeConfirmModal()"><%= t('common.cancel') %></button>
+      <button type="button" class="btn btn-apply" onclick="confirmApply()"><%= t('dashboard.apply') %></button>
     </div>
   </div>
 </div>
@@ -124,43 +254,111 @@
 </form>
 <div class="modal-backdrop" id="reset-usage-modal" onclick="if(event.target===this) closeResetUsageModal()">
   <div class="modal-box">
-    <h3>Reset usage?</h3>
-    <p class="muted">Are you sure you want to reset your usage? This sets your tracked usage back to 0, without changing your usage limit.</p>
+    <h3><%= t('dashboard.resetTitle') %></h3>
+    <p class="muted"><%= t('dashboard.resetBody') %></p>
     <div class="modal-actions">
-      <button type="button" class="btn btn-tertiary" onclick="closeResetUsageModal()">No</button>
-      <button type="button" class="btn btn-danger" onclick="confirmResetUsage()">Yes, reset</button>
+      <button type="button" class="btn btn-tertiary" onclick="closeResetUsageModal()"><%= t('dashboard.resetNo') %></button>
+      <button type="button" class="btn btn-danger" onclick="confirmResetUsage()"><%= t('dashboard.resetYes') %></button>
     </div>
   </div>
 </div>
 
-<form method="POST" action="/panel/settings/rotate" id="rotateForm" class="inline">
+<div class="modal-backdrop" id="output-modal" onclick="if(event.target===this) closeOutputModal()">
+  <div class="modal-box output-box">
+    <h3><%= t('dashboard.outputChoose') %></h3>
+    <p class="muted"><%= t('dashboard.outputIntro') %></p>
+    <div class="output-scroll">
+      <div class="output-heading"><%= t('dashboard.outputEntries') %></div>
+      <div id="outputEntries"></div>
+      <div class="output-heading"><%= t('dashboard.outputConfigs') %></div>
+      <div id="outputConfigs" class="muted"></div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-tertiary" onclick="closeOutputModal()"><%= t('common.cancel') %></button>
+      <button type="button" class="btn btn-apply" id="outputConfirmBtn" onclick="confirmOutput()" disabled><%= t('dashboard.outputConfirm') %></button>
+    </div>
+  </div>
+</div>
+
+<form method="POST" action="/panel/settings/regenerate" id="regenerateForm" class="inline">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 </form>
-<div class="modal-backdrop" id="rotate-modal" onclick="if(event.target===this) closeRotateModal()">
+<div class="modal-backdrop" id="regenerate-modal" onclick="if(event.target===this) closeRegenerateModal()">
   <div class="modal-box">
-    <h3>Rotate links?</h3>
-    <p class="muted">This replaces the path and credentials of every endpoint and restarts the proxy engine. Your current links will stop working, so you'll need to refresh the subscription in each client app.</p>
+    <h3><%= t('dashboard.regenerateModalTitle') %></h3>
+    <p class="muted"><%= t('dashboard.regenerateModalBody') %></p>
     <div class="modal-actions">
-      <button type="button" class="btn btn-tertiary" onclick="closeRotateModal()">Cancel</button>
-      <button type="button" class="btn btn-danger" onclick="confirmRotate()">Yes, rotate</button>
+      <button type="button" class="btn btn-tertiary" onclick="closeRegenerateModal()"><%= t('common.cancel') %></button>
+      <button type="button" class="btn btn-danger" onclick="confirmRegenerate()"><%= t('dashboard.regenerateConfirm') %></button>
+    </div>
+  </div>
+</div>
+
+<%# Chain Config editor popup, shared by Add and Edit (the title and the fields are set by the script). The error line shows the server's error text. %>
+<div class="modal-backdrop" id="chain-modal" onclick="if(event.target===this) closeChainModal()">
+  <div class="modal-box chain-box">
+    <h3 id="chainModalTitle"><%= t('dashboard.chainAddTitle') %></h3>
+    <label for="chainNameInput"><%= t('dashboard.chainName') %></label>
+    <input type="text" id="chainNameInput" maxlength="100" spellcheck="false" autocomplete="off" dir="auto" placeholder="<%= t('dashboard.chainNamePlaceholder') %>">
+    <label for="chainSourceInput"><%= t('dashboard.chainSource') %></label>
+    <input type="text" id="chainSourceInput" spellcheck="false" autocomplete="off" dir="ltr" placeholder="<%= t('dashboard.chainSourcePlaceholder') %>">
+    <p class="error" id="chainModalError" role="alert" hidden></p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-tertiary" onclick="closeChainModal()"><%= t('common.cancel') %></button>
+      <button type="button" class="btn btn-apply" id="chainSaveBtn" onclick="saveChainConfig()"><%= t('dashboard.chainSave') %></button>
+    </div>
+  </div>
+</div>
+
+<%# Chain Config delete confirmation popup. The text with the name and the error line are set by the script. %>
+<div class="modal-backdrop" id="chain-delete-modal" onclick="if(event.target===this) closeChainDeleteModal()">
+  <div class="modal-box">
+    <h3><%= t('dashboard.chainDeleteTitle') %></h3>
+    <p class="muted" id="chainDeleteBody"></p>
+    <p class="error" id="chainDeleteError" role="alert" hidden></p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-tertiary" onclick="closeChainDeleteModal()"><%= t('common.cancel') %></button>
+      <button type="button" class="btn btn-danger" id="chainDeleteBtn" onclick="confirmChainDelete()"><%= t('dashboard.chainDeleteConfirm') %></button>
+    </div>
+  </div>
+</div>
+
+<%# Restore popup: pick or drop a backup file, tick the sections found in it, then confirm. The file input, the section list, the error line and the Restore button are driven by the script (openRestoreModal). The overwrite warning shows with the section list; the popup itself is the confirmation. %>
+<div class="modal-backdrop" id="restore-modal" onclick="if(event.target===this) closeRestoreModal()">
+  <div class="modal-box output-box">
+    <h3><%= t('dashboard.restoreTitle') %></h3>
+    <p class="muted"><%= t('dashboard.restoreIntro') %></p>
+    <div class="output-scroll">
+      <input type="file" id="restoreFileInput" accept=".json,application/json" hidden>
+      <div class="restore-drop" id="restoreDrop" role="button" tabindex="0"><span id="restoreDropText"><%= t('dashboard.restoreDrop') %></span></div>
+      <p class="error" id="restoreError" role="alert" hidden></p>
+      <div id="restoreSectionsBox" hidden>
+        <div class="output-heading"><%= t('dashboard.restoreSections') %></div>
+        <div id="restoreSections"></div>
+        <p class="muted" style="margin:14px 0 0;"><%= t('dashboard.restoreWarning') %></p>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-tertiary" onclick="closeRestoreModal()"><%= t('common.cancel') %></button>
+      <button type="button" class="btn btn-danger" id="restoreConfirmBtn" onclick="confirmRestore()" disabled><%= t('dashboard.restoreConfirm') %></button>
     </div>
   </div>
 </div>
 
 <div class="modal-backdrop" id="password-modal" onclick="if(event.target===this) closePasswordModal()">
   <div class="modal-box">
-    <h3>Change Password</h3>
+    <h3><%= t('header.changePassword') %></h3>
     <form method="POST" action="/panel/settings/password" id="passwordForm">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <label style="text-align:left;">Current password</label>
+      <label style="text-align:start;"><%= t('dashboard.password.current') %></label>
       <input type="password" name="current_password" required autocomplete="current-password">
-      <label style="text-align:left;">New password</label>
+      <label style="text-align:start;"><%= t('dashboard.password.new') %></label>
       <input type="password" name="new_password" required minlength="4" autocomplete="new-password">
-      <label style="text-align:left;">Confirm new password</label>
+      <label style="text-align:start;"><%= t('dashboard.password.confirm') %></label>
       <input type="password" name="confirm_password" required minlength="4" autocomplete="new-password">
       <div class="modal-actions">
-        <button type="button" class="btn btn-tertiary" onclick="closePasswordModal()">Cancel</button>
-        <button type="submit" class="btn btn-accent" id="passwordSubmitBtn">Change Password</button>
+        <button type="button" class="btn btn-tertiary" onclick="closePasswordModal()"><%= t('common.cancel') %></button>
+        <button type="submit" class="btn btn-accent" id="passwordSubmitBtn"><%= t('header.changePassword') %></button>
       </div>
     </form>
   </div>
@@ -172,31 +370,47 @@
 <div class="modal-backdrop" id="calendar-modal" onclick="if(event.target===this) closeCalendar()">
   <div class="modal-box calendar-box">
     <div class="calendar-header">
-      <button type="button" class="calendar-nav-btn" id="calPrevBtn" onclick="calendarNav(-1)" aria-label="Previous month">&#8249;</button>
+      <button type="button" class="calendar-nav-btn" id="calPrevBtn" onclick="calendarNav(-1)" aria-label="<%= t('dashboard.calendar.prev') %>"><%- lang === 'fa' ? '&#8250;' : '&#8249;' %></button>
       <span class="calendar-title" id="calendarTitle"></span>
-      <button type="button" class="calendar-nav-btn" onclick="calendarNav(1)" aria-label="Next month">&#8250;</button>
+      <button type="button" class="calendar-nav-btn" onclick="calendarNav(1)" aria-label="<%= t('dashboard.calendar.next') %>"><%- lang === 'fa' ? '&#8249;' : '&#8250;' %></button>
     </div>
     <div class="calendar-weekdays">
-      <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+      <% for (let weekday = 1; weekday <= 7; weekday++) { %><span><%= t('dashboard.calendar.weekday' + weekday) %></span><% } %>
     </div>
     <div class="calendar-grid" id="calendarGrid"></div>
     <div class="modal-actions">
-      <button type="button" class="btn" onclick="selectUnlimited()">Unlimited</button>
-      <button type="button" class="btn btn-tertiary" onclick="closeCalendar()">Cancel</button>
+      <button type="button" class="btn" onclick="selectUnlimited()"><%= t('common.unlimited') %></button>
+      <button type="button" class="btn btn-tertiary" onclick="closeCalendar()"><%= t('common.cancel') %></button>
     </div>
   </div>
 </div>
 
-<div class="toast" id="copy-toast" role="status" aria-live="polite">Copied to clipboard</div>
+<div class="toast" id="copy-toast" role="status" aria-live="polite"><%= t('common.copied') %></div>
 <div class="notification-container" id="notification-container" aria-live="polite"></div>
 <script>
+  // Texts for the messages built in this script (translated on the server).
+  var I18N = <%- tJson(['common.unlimited', 'common.dismiss', 'dashboard.msg.regenerateDone', 'dashboard.msg.usageReset', 'dashboard.msg.changesApplied', 'dashboard.msg.lastOption', 'dashboard.msg.mismatch', 'dashboard.msg.pwCurrent', 'dashboard.msg.pwShort', 'dashboard.msg.pwFailed', 'dashboard.msg.pwSuccess', 'dashboard.msg.pwRetry', 'dashboard.msg.outputSaveFailed', 'dashboard.msg.outputSaved', 'dashboard.outputEmpty', 'dashboard.chainStatusOn', 'dashboard.chainStatusOff', 'dashboard.chainMenuAria', 'dashboard.chainEdit', 'dashboard.chainEnable', 'dashboard.chainDisable', 'dashboard.chainDelete', 'dashboard.chainAddTitle', 'dashboard.chainEditTitle', 'dashboard.chainDeleteBody', 'dashboard.msg.chainSaved', 'dashboard.msg.chainDeleted', 'dashboard.msg.chainEnabled', 'dashboard.msg.chainDisabled', 'dashboard.msg.chainActionFailed'].concat(['empty', 'too_long', 'invalid_format', 'unsupported_scheme', 'invalid_port', 'invalid_host', 'unsupported_transport', 'invalid_option', 'unsupported_option', 'unsupported_security', 'missing_secret', 'missing_name', 'name_too_long', 'invalid', 'not_found', 'generic'].map(function (code) { return 'dashboard.chainError.' + code; })).concat(Array.from({ length: 12 }, (_, i) => 'dashboard.calendar.month' + (i + 1)))
+    .concat(['dashboard.restoreDrop', 'dashboard.restoreDropOther', 'dashboard.restoreError.read_failed', 'dashboard.restoreError.backup_too_large', 'dashboard.restoreError.invalid_backup', 'dashboard.restoreError.no_known_sections', 'dashboard.backupSection.settings', 'dashboard.backupSection.endpoints', 'dashboard.backupSection.chainConfigs', 'dashboard.backupSection.telegram', 'dashboard.backupSection.decoyNotes', 'dashboard.backupSection.admin', 'dashboard.restoreWorking', 'dashboard.restoreConfirm', 'dashboard.msg.restoreDone', 'dashboard.msg.restoreCoresFailed', 'dashboard.restoreError.invalid_format_version', 'dashboard.restoreError.unsupported_format_version', 'dashboard.restoreError.invalid_sections', 'dashboard.restoreError.invalid_section', 'dashboard.restoreError.invalid_item', 'dashboard.restoreError.invalid_value', 'dashboard.restoreError.duplicate', 'dashboard.restoreError.restore_failed', 'dashboard.restoreError.invalid', 'dashboard.restoreError.generic'])) %>;
+
+  // Kinds of notification: success (accent), error (danger) and off (muted, for something that was switched off). Each
+  // has its own icon (static markup, so it is safe in innerHTML), so a kind never relies on color alone. An unknown
+  // kind is drawn as success.
+  var NOTIFICATION_ICONS = {
+    success: '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>',
+    error: '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" /></svg>',
+    off: '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12H9m12 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>',
+  };
+
   function showNotification(message, type) {
+    var kind = Object.prototype.hasOwnProperty.call(NOTIFICATION_ICONS, type) ? type : 'success';
     var container = document.getElementById('notification-container');
     var el = document.createElement('div');
-    el.className = 'notification' + (type === 'error' ? ' notification-error' : '');
+    el.className = 'notification notification-' + kind;
+    if (kind === 'error') el.setAttribute('role', 'alert');
     el.innerHTML =
+      '<span class="notification-icon" aria-hidden="true">' + NOTIFICATION_ICONS[kind] + '</span>' +
       '<span class="notification-message"></span>' +
-      '<button type="button" class="notification-close" aria-label="Dismiss">' +
+      '<button type="button" class="notification-close" aria-label="' + I18N['common.dismiss'] + '">' +
       '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>' +
       '</button>';
     el.querySelector('.notification-message').textContent = message;
@@ -213,6 +427,41 @@
     requestAnimationFrame(function () { el.classList.add('show'); });
   }
 
+  // A message that must show after a form post reloads the page (Regenerate UUID, Reset usage, Apply Changes). The key
+  // of its text is kept in sessionStorage, with the time, before the form posts; the next dashboard load shows it once.
+  // Only these keys are accepted and a message older than 15 s is dropped, so a post that never reached the dashboard
+  // (for example an expired session) cannot show a stale message later. Without usable storage nothing is shown.
+  var PENDING_KEY = 'notify:pending';
+  var PENDING_MESSAGES = ['dashboard.msg.regenerateDone', 'dashboard.msg.usageReset', 'dashboard.msg.changesApplied'];
+  // True when the server refused the last Apply Changes (a mode section left empty) and drew the error card instead.
+  var MODES_ERROR = <%- JSON.stringify(!!modesError) %>;
+  function rememberNotification(textKey) {
+    try {
+      sessionStorage.setItem(PENDING_KEY, JSON.stringify({ key: textKey, at: Date.now() }));
+    } catch (e) { /* no storage: the message is simply not shown after the reload */ }
+  }
+  function showPendingNotification() {
+    var raw = null;
+    try {
+      raw = sessionStorage.getItem(PENDING_KEY);
+      sessionStorage.removeItem(PENDING_KEY);
+    } catch (e) {
+      return;
+    }
+    if (!raw) return;
+    var pending = null;
+    try {
+      pending = JSON.parse(raw);
+    } catch (e) {
+      return;
+    }
+    if (!pending || PENDING_MESSAGES.indexOf(pending.key) === -1 || !I18N[pending.key]) return;
+    if (Date.now() - pending.at > 15000) return;
+    if (pending.key === 'dashboard.msg.changesApplied' && MODES_ERROR) return;
+    showNotification(I18N[pending.key], 'success');
+  }
+  showPendingNotification();
+
   function copyLink(elementId) {
     const text = document.getElementById(elementId).textContent;
     navigator.clipboard.writeText(text).then(function () {
@@ -220,6 +469,13 @@
       toast.classList.add('show');
       clearTimeout(window._toastTimer);
       window._toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1800);
+      // The link box shows for a moment that its text was copied.
+      var box = document.getElementById(elementId).closest('.link-box');
+      if (box) {
+        box.classList.add('copied');
+        clearTimeout(box._copiedTimer);
+        box._copiedTimer = setTimeout(function () { box.classList.remove('copied'); }, 1600);
+      }
     });
   }
 
@@ -242,26 +498,44 @@
   // whether the Apply Changes button should be enabled (see below).
   var advancedForm = document.getElementById('advancedForm');
   var modeCheckboxes = Array.prototype.slice.call(document.querySelectorAll('.mode-toggle input[type="checkbox"]'));
-  var limitInputs = Array.prototype.slice.call(advancedForm.querySelectorAll('input[type="number"]')).concat([document.getElementById('endDateInput')]);
+  var limitInputs = Array.prototype.slice.call(advancedForm.querySelectorAll('input[type="number"]')).concat([document.getElementById('endDateInput'), document.getElementById('infoTemplateInput'), document.getElementById('configNameInput'), document.getElementById('subscriptionNameInput')]);
 
   // Snapshot of the whole form (mode checkboxes + the two limit
   // fields) as loaded from the server, used to detect whether the
   // admin has actually changed anything -- Apply Changes starts
   // disabled and only becomes clickable once the current form state
   // differs from this snapshot (not on every click/keystroke).
+  // The three output toggles (information, volume warning, time warning) can also be saved by the output
+  // selection popup. Their saved values are tracked here, so a popup save does not count as an unapplied change.
+  var outputToggleNames = ['show_info', 'warn_usage', 'warn_days'];
+  var savedOutputToggles = {};
+  outputToggleNames.forEach(function (name) { savedOutputToggles[name] = advancedForm.elements[name].checked; });
+
   function formSignature() {
     var modesPart = modeCheckboxes
-      .filter(function (cb) { return cb.checked; })
+      .filter(function (cb) { return cb.checked && outputToggleNames.indexOf(cb.name) === -1; })
       .map(function (cb) { return cb.name; })
       .sort()
       .join(',');
     var limitsPart = limitInputs.map(function (input) { return input.name + '=' + input.value; }).join('&');
-    return modesPart + '|' + limitsPart;
+    var togglesPart = outputToggleNames
+      .filter(function (name) { return advancedForm.elements[name].checked !== savedOutputToggles[name]; })
+      .join(',');
+    return modesPart + '|' + limitsPart + '|' + togglesPart;
   }
   var initialFormSignature = formSignature();
   var applyBtn = document.getElementById('applyBtn');
   function refreshApplyButton() {
     applyBtn.disabled = formSignature() === initialFormSignature;
+  }
+
+  // A short sideways shake of an element, for an action that was refused. Removing the class and reading the layout
+  // first lets it play again when the same element is refused twice in a row.
+  function shakeElement(element) {
+    element.classList.remove('shake');
+    void element.offsetWidth;
+    element.classList.add('shake');
+    element.addEventListener('animationend', function () { element.classList.remove('shake'); }, { once: true });
   }
 
   modeCheckboxes.forEach(function (checkbox) {
@@ -273,7 +547,8 @@
         var anyStillChecked = Array.prototype.some.call(groupInputs, function (input) { return input.checked; });
         if (!anyStillChecked) {
           this.checked = true;
-          showNotification('At least one option must stay enabled in this section.', 'error');
+          shakeElement(chip);
+          showNotification(I18N['dashboard.msg.lastOption'], 'error');
           refreshApplyButton();
           return;
         }
@@ -287,6 +562,705 @@
     input.addEventListener('input', refreshApplyButton);
   });
 
+  // The information text folds away while its switch is off; it is still posted, so the text is kept. The switch is
+  // not a mode chip, so its change refreshes the Apply Changes button here.
+  var showInfoInput = document.getElementById('showInfoInput');
+  var infoCollapsible = document.getElementById('infoCollapsible');
+  showInfoInput.addEventListener('change', function () {
+    infoCollapsible.classList.toggle('open', this.checked);
+    refreshApplyButton();
+  });
+
+  // Manual output selection popup. Its state comes with the page (server.js, same data as GET /panel/output/selection),
+  // so it opens at once without a request. Nothing is saved until Confirm, which also updates this copy.
+  var outputSelection = <%- JSON.stringify(outputSelection).replace(/</g, '\\u003c') %>;
+  var outputModal = document.getElementById('output-modal');
+  var outputConfigsEl = document.getElementById('outputConfigs');
+  var outputConfirmBtn = document.getElementById('outputConfirmBtn');
+  var outputEntriesEl = document.getElementById('outputEntries');
+  // Entry key (of the server's panel entries) -> property name of the selection endpoint -> field name of the dashboard form.
+  var outputEntryProps = { info: 'showInfo', volumeWarning: 'warnUsage', timeWarning: 'warnDays' };
+  var outputFormFields = { showInfo: 'show_info', warnUsage: 'warn_usage', warnDays: 'warn_days' };
+
+  function renderOutputConfigs(configs) {
+    outputConfigsEl.textContent = '';
+    if (!Array.isArray(configs) || configs.length === 0) {
+      outputConfigsEl.textContent = I18N['dashboard.outputEmpty'];
+      return;
+    }
+    configs.forEach(function (config) {
+      var row = document.createElement('label');
+      row.className = 'output-row';
+      var box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = !!config.included;
+      box.dataset.key = config.key;
+      var text = document.createElement('span');
+      text.className = 'output-row-text';
+      var name = document.createElement('span');
+      name.dir = 'auto';
+      name.textContent = config.remark;
+      // The key parts tell apart configs whose names look alike.
+      var detail = document.createElement('span');
+      detail.className = 'output-row-detail';
+      detail.textContent = String(config.key).split('|').join(' - ');
+      text.appendChild(name);
+      text.appendChild(detail);
+      row.appendChild(box);
+      row.appendChild(text);
+      outputConfigsEl.appendChild(row);
+    });
+  }
+
+  // Draws the panel entries the output holds right now: the information entry, and a warning only while it exists,
+  // each with its real text.
+  function renderOutputEntries(entries) {
+    outputEntriesEl.textContent = '';
+    (entries || []).forEach(function (entry) {
+      var row = document.createElement('label');
+      row.className = 'output-row';
+      var box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = !!entry.included;
+      box.dataset.key = entry.key;
+      var text = document.createElement('span');
+      text.className = 'output-row-text';
+      text.dir = 'auto';
+      text.textContent = entry.remark;
+      row.appendChild(box);
+      row.appendChild(text);
+      outputEntriesEl.appendChild(row);
+    });
+  }
+
+  function openOutputModal() {
+    renderOutputEntries(outputSelection.entries);
+    renderOutputConfigs(outputSelection.configs);
+    outputConfirmBtn.disabled = false;
+    outputModal.classList.add('open');
+  }
+  function closeOutputModal() {
+    outputModal.classList.remove('open');
+  }
+
+  // Keeps the page's copy of the popup state current, so the popup is right when it opens and never waits: a silent
+  // request every 15 s while the tab is visible and the popup is closed (days and usage, which decide whether a warning
+  // entry exists, change with time), and once when the tab becomes visible again. A failed request keeps the old copy.
+  function refreshOutputSelection() {
+    if (document.hidden || outputModal.classList.contains('open')) return;
+    fetch('/panel/output/selection', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (data) {
+        if (data && Array.isArray(data.entries) && Array.isArray(data.configs) && !outputModal.classList.contains('open')) outputSelection = data;
+      })
+      .catch(function () { /* ignored: the next refresh retries */ });
+  }
+  setInterval(refreshOutputSelection, 15000);
+  document.addEventListener('visibilitychange', refreshOutputSelection);
+
+  // Copies the saved toggle values to the chips on the page and records them as saved, so Apply Changes keeps
+  // its state for everything else.
+  function syncOutputToggles(values) {
+    Object.keys(outputFormFields).forEach(function (prop) {
+      if (values[prop] === undefined) return; // an entry that was not in the popup keeps its state
+      var name = outputFormFields[prop];
+      var pageInput = advancedForm.elements[name];
+      var checked = !!values[prop];
+      savedOutputToggles[name] = checked;
+      pageInput.checked = checked;
+      // The change handlers update the chip or the switch, the information text state and the Apply button.
+      pageInput.dispatchEvent(new Event('change'));
+    });
+  }
+
+  function confirmOutput() {
+    var excluded = [];
+    Array.prototype.forEach.call(outputConfigsEl.querySelectorAll('input[type="checkbox"]'), function (box) {
+      if (!box.checked) excluded.push(box.dataset.key);
+    });
+    var payload = { _csrf: advancedForm.querySelector('input[name="_csrf"]').value, excluded: excluded };
+    // Only the entries the popup listed are sent; a warning that does not exist now keeps its saved setting.
+    Array.prototype.forEach.call(outputEntriesEl.querySelectorAll('input[type="checkbox"]'), function (box) {
+      payload[outputEntryProps[box.dataset.key]] = box.checked;
+    });
+    outputConfirmBtn.disabled = true;
+    fetch('/panel/output/selection', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+      .then(function (res) {
+        if (!res.ok) throw new Error('save');
+        return res.json();
+      })
+      .then(function () {
+        // Keep the page's copy in step with what was saved, so the popup opens with it next time.
+        outputSelection.entries.forEach(function (entry) { entry.included = !!payload[outputEntryProps[entry.key]]; });
+        outputSelection.configs.forEach(function (config) { config.included = excluded.indexOf(config.key) === -1; });
+        syncOutputToggles(payload);
+        closeOutputModal();
+        showNotification(I18N['dashboard.msg.outputSaved'], 'success');
+      })
+      .catch(function () {
+        outputConfirmBtn.disabled = false;
+        showNotification(I18N['dashboard.msg.outputSaveFailed'], 'error');
+      });
+  }
+
+  // Chain Configs: the list comes with the page (server.js), so it is drawn at once with nothing to wait for, and is
+  // kept in step by the actions below. Every action on a Chain Config saves at once through its own endpoint, so
+  // nothing here touches the Apply Changes state.
+  var chainListEl = document.getElementById('chainList');
+  var chainEmptyEl = document.getElementById('chainEmpty');
+  var chainConfigs = <%- JSON.stringify(chainConfigs).replace(/</g, '\\u003c') %>;
+
+  // Row actions by name ('edit', 'toggle', 'delete'); a menu entry calls its handler with the id of the Chain Config.
+  var chainActionHandlers = {};
+
+  // The id of a Chain Config that was just added, so its row slides in the next time the list is drawn.
+  var chainEnterId = null;
+
+  function closeChainMenus() {
+    Array.prototype.forEach.call(chainListEl.querySelectorAll('.chain-menu-list.open'), function (list) {
+      list.classList.remove('open');
+      list.parentNode.querySelector('.chain-menu-btn').setAttribute('aria-expanded', 'false');
+    });
+  }
+  // A click outside an open row menu, or Escape, closes it.
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.chain-menu')) closeChainMenus();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeChainMenus();
+  });
+
+  // One menu entry: closes the menu, then runs the handler of its action.
+  function chainMenuItem(action, label, config, danger) {
+    var item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'chain-menu-item' + (danger ? ' chain-menu-item-danger' : '');
+    item.setAttribute('role', 'menuitem');
+    item.textContent = label;
+    item.addEventListener('click', function () {
+      closeChainMenus();
+      if (chainActionHandlers[action]) chainActionHandlers[action](config.id);
+    });
+    return item;
+  }
+
+  // The three-dot button of a row and its menu: Edit, Enable or Disable (by the current state), Delete.
+  function chainMenu(config) {
+    var wrap = document.createElement('div');
+    wrap.className = 'chain-menu';
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chain-menu-btn';
+    button.setAttribute('aria-haspopup', 'true');
+    button.setAttribute('aria-expanded', 'false');
+    // A function replacement keeps characters such as $ in the name from being read as patterns.
+    button.setAttribute('aria-label', I18N['dashboard.chainMenuAria'].replace('{name}', function () { return config.name; }));
+    button.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
+    var list = document.createElement('div');
+    list.className = 'chain-menu-list';
+    list.setAttribute('role', 'menu');
+    list.appendChild(chainMenuItem('edit', I18N['dashboard.chainEdit'], config, false));
+    list.appendChild(chainMenuItem('toggle', I18N[config.enabled ? 'dashboard.chainDisable' : 'dashboard.chainEnable'], config, false));
+    list.appendChild(chainMenuItem('delete', I18N['dashboard.chainDelete'], config, true));
+    button.addEventListener('click', function () {
+      var wasOpen = list.classList.contains('open');
+      closeChainMenus();
+      if (wasOpen) return;
+      list.classList.add('open');
+      button.setAttribute('aria-expanded', 'true');
+    });
+    wrap.appendChild(button);
+    wrap.appendChild(list);
+    return wrap;
+  }
+
+  // A new row: the status dot and the name, which fillChainRow() fills; the menu is added there too.
+  function buildChainRow() {
+    var row = document.createElement('div');
+    row.className = 'chain-row';
+    var dot = document.createElement('span');
+    dot.setAttribute('role', 'img');
+    var name = document.createElement('span');
+    name.className = 'chain-name';
+    name.dir = 'auto';
+    row.appendChild(dot);
+    row.appendChild(name);
+    return row;
+  }
+
+  // Puts a Chain Config into its row. The dot only changes its class, so a switch between enabled and disabled
+  // fades between the two colors instead of jumping.
+  function fillChainRow(row, config) {
+    row.dataset.id = config.id;
+    var dot = row.children[0];
+    dot.className = 'chain-dot ' + (config.enabled ? 'chain-dot-on' : 'chain-dot-off');
+    var status = I18N[config.enabled ? 'dashboard.chainStatusOn' : 'dashboard.chainStatusOff'];
+    dot.title = status;
+    dot.setAttribute('aria-label', status);
+    row.children[1].textContent = config.name;
+    var oldMenu = row.querySelector('.chain-menu');
+    var menu = chainMenu(config);
+    if (oldMenu) row.replaceChild(menu, oldMenu);
+    else row.appendChild(menu);
+  }
+
+  // Draws one row per Chain Config: a status dot, the name and the row menu. A row that is already on the page is
+  // updated in place and a missing one is added, so only a newly added row animates (it slides in). The empty text
+  // shows only without items; the plus button in the heading always stays visible.
+  function renderChainList() {
+    var existing = {};
+    Array.prototype.forEach.call(chainListEl.children, function (row) { existing[row.dataset.id] = row; });
+    chainConfigs.forEach(function (config, index) {
+      var row = existing[config.id];
+      var isNew = !row;
+      if (isNew) row = buildChainRow();
+      delete existing[config.id];
+      fillChainRow(row, config);
+      if (chainListEl.children[index] !== row) chainListEl.insertBefore(row, chainListEl.children[index] || null);
+      if (isNew && config.id === chainEnterId) {
+        row.classList.add('chain-row-enter');
+        row.addEventListener('animationend', function () { row.classList.remove('chain-row-enter'); }, { once: true });
+      }
+    });
+    Object.keys(existing).forEach(function (id) { existing[id].remove(); });
+    chainEnterId = null;
+    chainEmptyEl.hidden = chainConfigs.length > 0;
+  }
+
+  // Fades a row out, then calls done (which draws the list again without it). A timer covers the case that the
+  // animation never ends, so the list can never stay stuck with a faded row.
+  function leaveChainRow(row, done) {
+    if (!row) {
+      done();
+      return;
+    }
+    var finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      done();
+    }
+    row.classList.add('chain-row-leave');
+    row.addEventListener('animationend', finish, { once: true });
+    setTimeout(finish, 400);
+  }
+
+  renderChainList();
+
+  // Chain Config editor popup, shared by Add and Edit. Saving waits for the server: the popup closes only on
+  // success; on failure it stays open with the typed values and the error text under the fields.
+  var chainModal = document.getElementById('chain-modal');
+  var chainModalTitle = document.getElementById('chainModalTitle');
+  var chainNameInput = document.getElementById('chainNameInput');
+  var chainSourceInput = document.getElementById('chainSourceInput');
+  var chainModalError = document.getElementById('chainModalError');
+  var chainSaveBtn = document.getElementById('chainSaveBtn');
+  var chainEditingId = null; // null while adding
+
+  // POSTs a JSON body (with the CSRF token) to a Chain Config endpoint. Resolves { ok, data } for every answer
+  // that arrives (data is {} when the body is not JSON) and rejects only when the request itself fails.
+  function chainPost(url, payload) {
+    payload._csrf = advancedForm.querySelector('input[name="_csrf"]').value;
+    return fetch(url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload),
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, data: data }; });
+    });
+  }
+
+  // The text of a server error, chosen by its code. An unknown code, or none, gives the general text.
+  function chainErrorText(data) {
+    return I18N['dashboard.chainError.' + (data && data.error)] || I18N['dashboard.chainError.generic'];
+  }
+
+  // Puts a Chain Config returned by the server into the local list (replacing the one with the same id, else
+  // appending it) and redraws the list.
+  function storeChainConfig(config) {
+    var index = chainConfigs.findIndex(function (item) { return item.id === config.id; });
+    if (index === -1) {
+      chainConfigs.push(config);
+      chainEnterId = config.id;
+    } else {
+      chainConfigs[index] = config;
+    }
+    renderChainList();
+  }
+
+  function findChainConfig(id) {
+    return chainConfigs.find(function (item) { return item.id === id; });
+  }
+
+  function showChainModalError(text) {
+    chainModalError.textContent = text;
+    chainModalError.hidden = false;
+  }
+
+  // Opens the editor empty (no config: Add) or filled with a Chain Config (Edit).
+  function openChainModal(config) {
+    chainEditingId = config ? config.id : null;
+    chainModalTitle.textContent = I18N[config ? 'dashboard.chainEditTitle' : 'dashboard.chainAddTitle'];
+    chainNameInput.value = config ? config.name : '';
+    chainSourceInput.value = config ? config.source : '';
+    chainModalError.textContent = '';
+    chainModalError.hidden = true;
+    chainSaveBtn.disabled = false;
+    chainModal.classList.add('open');
+    chainNameInput.focus();
+  }
+  function closeChainModal() {
+    chainModal.classList.remove('open');
+  }
+
+  function saveChainConfig() {
+    var url = chainEditingId === null ? '/panel/chain-configs' : '/panel/chain-configs/' + chainEditingId + '/edit';
+    chainModalError.hidden = true;
+    chainSaveBtn.disabled = true;
+    chainPost(url, { name: chainNameInput.value, source: chainSourceInput.value })
+      .then(function (result) {
+        chainSaveBtn.disabled = false;
+        if (!result.ok || !result.data.config) {
+          showChainModalError(chainErrorText(result.data));
+          return;
+        }
+        storeChainConfig(result.data.config);
+        closeChainModal();
+        showNotification(I18N['dashboard.msg.chainSaved'], 'success');
+      })
+      .catch(function () {
+        chainSaveBtn.disabled = false;
+        showChainModalError(I18N['dashboard.chainError.generic']);
+      });
+  }
+
+  // Enter in either field saves (not while an input method editor is composing text).
+  [chainNameInput, chainSourceInput].forEach(function (input) {
+    input.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault();
+      if (!chainSaveBtn.disabled) saveChainConfig();
+    });
+  });
+
+  document.getElementById('chainAddBtn').addEventListener('click', function () { openChainModal(null); });
+  chainActionHandlers.edit = function (id) {
+    var config = findChainConfig(id);
+    if (config) openChainModal(config);
+  };
+
+  // Delete confirmation popup. The Chain Config is removed from the list only after the server confirmed.
+  var chainDeleteModal = document.getElementById('chain-delete-modal');
+  var chainDeleteBody = document.getElementById('chainDeleteBody');
+  var chainDeleteError = document.getElementById('chainDeleteError');
+  var chainDeleteBtn = document.getElementById('chainDeleteBtn');
+  var chainDeletingId = null;
+
+  function openChainDeleteModal(id) {
+    var config = findChainConfig(id);
+    if (!config) return;
+    chainDeletingId = id;
+    // A function replacement keeps characters such as $ in the name from being read as patterns.
+    chainDeleteBody.textContent = I18N['dashboard.chainDeleteBody'].replace('{name}', function () { return config.name; });
+    chainDeleteError.textContent = '';
+    chainDeleteError.hidden = true;
+    chainDeleteBtn.disabled = false;
+    chainDeleteModal.classList.add('open');
+  }
+  function closeChainDeleteModal() {
+    chainDeleteModal.classList.remove('open');
+  }
+
+  function confirmChainDelete() {
+    var id = chainDeletingId;
+    chainDeleteError.hidden = true;
+    chainDeleteBtn.disabled = true;
+    chainPost('/panel/chain-configs/' + id + '/delete', {})
+      .then(function (result) {
+        chainDeleteBtn.disabled = false;
+        if (!result.ok) {
+          chainDeleteError.textContent = chainErrorText(result.data);
+          chainDeleteError.hidden = false;
+          return;
+        }
+        var row = chainListEl.querySelector('.chain-row[data-id="' + id + '"]');
+        chainConfigs = chainConfigs.filter(function (item) { return item.id !== id; });
+        closeChainDeleteModal();
+        showNotification(I18N['dashboard.msg.chainDeleted'], 'success');
+        // The row fades out first, then the list is drawn again without it.
+        leaveChainRow(row, renderChainList);
+      })
+      .catch(function () {
+        chainDeleteBtn.disabled = false;
+        chainDeleteError.textContent = I18N['dashboard.chainError.generic'];
+        chainDeleteError.hidden = false;
+      });
+  }
+  chainActionHandlers['delete'] = openChainDeleteModal;
+
+  // Enable or disable action. Saved at once; the row changes only after the server confirmed. A Chain Config that
+  // no longer exists gets its own text, any other failure the general action text.
+  chainActionHandlers.toggle = function (id) {
+    var config = findChainConfig(id);
+    if (!config) return;
+    var enable = !config.enabled;
+    chainPost('/panel/chain-configs/' + id + '/enabled', { enabled: enable })
+      .then(function (result) {
+        if (!result.ok || !result.data.config) {
+          showNotification(result.data && result.data.error === 'not_found' ? chainErrorText(result.data) : I18N['dashboard.msg.chainActionFailed'], 'error');
+          return;
+        }
+        storeChainConfig(result.data.config);
+        showNotification(I18N[enable ? 'dashboard.msg.chainEnabled' : 'dashboard.msg.chainDisabled'], enable ? 'success' : 'off');
+      })
+      .catch(function () {
+        showNotification(I18N['dashboard.msg.chainActionFailed'], 'error');
+      });
+  };
+
+  // Restore from file popup. The browser reads the chosen or dropped file. The server checks everything again
+  // when the restore is sent, so the checks here only give an early and clear answer.
+  var restoreModal = document.getElementById('restore-modal');
+  var restoreFileInput = document.getElementById('restoreFileInput');
+  var restoreDrop = document.getElementById('restoreDrop');
+  var restoreDropText = document.getElementById('restoreDropText');
+  var restoreErrorEl = document.getElementById('restoreError');
+  var restoreSectionsBox = document.getElementById('restoreSectionsBox');
+  var restoreSectionsEl = document.getElementById('restoreSections');
+  var restoreConfirmBtn = document.getElementById('restoreConfirmBtn');
+  // Same limit as MAX_BACKUP_CHARS in src/backup/restore.js, counted in characters of the file text.
+  var RESTORE_MAX_CHARS = 2 * 1024 * 1024;
+  // A character takes at most 4 bytes in UTF-8, so a larger file cannot fit in RESTORE_MAX_CHARS and is not read.
+  var RESTORE_MAX_BYTES = RESTORE_MAX_CHARS * 4;
+  // The text of the file that was read; null until a usable file is chosen.
+  var restoreFileText = null;
+
+  function showRestoreError(text) {
+    restoreErrorEl.textContent = text;
+    restoreErrorEl.hidden = false;
+  }
+
+  // Forgets the chosen file: no error, no sections, and the drop zone asks for a file again.
+  function clearRestoreFile() {
+    restoreFileText = null;
+    restoreErrorEl.hidden = true;
+    restoreSectionsBox.hidden = true;
+    restoreSectionsEl.textContent = '';
+    restoreConfirmBtn.disabled = true;
+    restoreDropText.textContent = I18N['dashboard.restoreDrop'];
+  }
+
+  function openRestoreModal() {
+    clearRestoreFile();
+    restoreModal.classList.add('open');
+  }
+  // True while a restore request is in flight: the popup cannot be closed then, and a second request is not sent.
+  var restoreBusy = false;
+
+  function closeRestoreModal() {
+    if (restoreBusy) return;
+    restoreModal.classList.remove('open');
+  }
+
+  // Reads a chosen or dropped file as text. A file that is too large or cannot be read shows its error and leaves
+  // the popup without a file; a file that was read goes on to showRestoreSections().
+  function handleRestoreFile(file) {
+    clearRestoreFile();
+    if (!file) return;
+    if (file.size > RESTORE_MAX_BYTES) {
+      showRestoreError(I18N['dashboard.restoreError.backup_too_large']);
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var text = String(reader.result);
+      if (text.length > RESTORE_MAX_CHARS) {
+        showRestoreError(I18N['dashboard.restoreError.backup_too_large']);
+        return;
+      }
+      restoreFileText = text;
+      restoreDropText.textContent = I18N['dashboard.restoreDropOther'];
+      showRestoreSections(text);
+    };
+    reader.onerror = function () {
+      showRestoreError(I18N['dashboard.restoreError.read_failed']);
+    };
+    reader.readAsText(file);
+  }
+
+  restoreDrop.addEventListener('click', function () { restoreFileInput.click(); });
+  restoreFileInput.addEventListener('change', function () {
+    handleRestoreFile(restoreFileInput.files[0]);
+    // Cleared, so that choosing the same file again fires this event again.
+    restoreFileInput.value = '';
+  });
+  ['dragenter', 'dragover'].forEach(function (type) {
+    restoreDrop.addEventListener(type, function (e) {
+      e.preventDefault();
+      restoreDrop.classList.add('dragging');
+    });
+  });
+  ['dragleave', 'dragend'].forEach(function (type) {
+    restoreDrop.addEventListener(type, function () { restoreDrop.classList.remove('dragging'); });
+  });
+  restoreDrop.addEventListener('drop', function (e) {
+    e.preventDefault();
+    restoreDrop.classList.remove('dragging');
+    handleRestoreFile(e.dataTransfer.files[0]);
+  });
+  // A file dropped beside the drop zone must not make the browser open it.
+  ['dragover', 'drop'].forEach(function (type) {
+    restoreModal.addEventListener(type, function (e) { e.preventDefault(); });
+  });
+
+  // A file dropped on the Import tile of the backup card opens the import popup with that file. Only drags that carry
+  // files react. The tile's children ignore the pointer while .dragging is set (style.css), so a dragleave that stays
+  // inside the tile is ignored here and the highlight does not flicker.
+  var backupImportTile = document.getElementById('backupImportTile');
+  function dragHasFiles(e) {
+    return !!e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') !== -1;
+  }
+  ['dragenter', 'dragover'].forEach(function (type) {
+    backupImportTile.addEventListener(type, function (e) {
+      if (!dragHasFiles(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      backupImportTile.classList.add('dragging');
+    });
+  });
+  backupImportTile.addEventListener('dragleave', function (e) {
+    if (e.relatedTarget && backupImportTile.contains(e.relatedTarget)) return;
+    backupImportTile.classList.remove('dragging');
+  });
+  backupImportTile.addEventListener('drop', function (e) {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault();
+    backupImportTile.classList.remove('dragging');
+    var file = e.dataTransfer.files[0];
+    if (!file) return;
+    openRestoreModal();
+    handleRestoreFile(file);
+  });
+
+  // The section ids this panel can restore, in the order of BACKUP_SECTIONS in src/backup/registry.js. Keep the two
+  // lists in step; a section missing here is never offered, and the server refuses any id it does not know.
+  var RESTORE_SECTION_IDS = ['settings', 'endpoints', 'chainConfigs', 'telegram', 'decoyNotes', 'admin'];
+
+  // The ticked sections of the list, as section ids in list order.
+  function chosenRestoreSections() {
+    return Array.prototype.filter.call(restoreSectionsEl.querySelectorAll('input[type="checkbox"]'), function (box) { return box.checked; })
+      .map(function (box) { return box.dataset.id; });
+  }
+
+  // The Restore button works only while at least one section is ticked.
+  function refreshRestoreButton() {
+    restoreConfirmBtn.disabled = chosenRestoreSections().length === 0;
+  }
+
+  // Lists the sections that this panel knows and the file holds, all ticked. A text that is not a SOLO Panel backup,
+  // or holds no known section, shows its error and counts as no file. The server runs the full checks on restore.
+  function showRestoreSections(text) {
+    var backup = null;
+    try {
+      // A file saved by some editors starts with a byte order mark, which JSON.parse refuses.
+      backup = JSON.parse(text.replace(/^\uFEFF/, ''));
+    } catch (e) {
+      backup = null;
+    }
+    if (!backup || backup.app !== 'solo-panel-backup' || !backup.sections || typeof backup.sections !== 'object' || Array.isArray(backup.sections)) {
+      restoreFileText = null;
+      showRestoreError(I18N['dashboard.restoreError.invalid_backup']);
+      return;
+    }
+    var found = RESTORE_SECTION_IDS.filter(function (id) {
+      return backup.sections[id] !== undefined && backup.sections[id] !== null;
+    });
+    if (found.length === 0) {
+      restoreFileText = null;
+      showRestoreError(I18N['dashboard.restoreError.no_known_sections']);
+      return;
+    }
+    restoreSectionsEl.textContent = '';
+    found.forEach(function (id) {
+      var row = document.createElement('label');
+      row.className = 'output-row';
+      var box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = true;
+      box.dataset.id = id;
+      box.addEventListener('change', refreshRestoreButton);
+      var name = document.createElement('span');
+      name.className = 'output-row-text';
+      name.textContent = I18N['dashboard.backupSection.' + id];
+      row.appendChild(box);
+      row.appendChild(name);
+      restoreSectionsEl.appendChild(row);
+    });
+    restoreSectionsBox.hidden = false;
+    refreshRestoreButton();
+  }
+
+  // The text of a restore error. {section} is replaced by the name of the section the server named; a code that has
+  // no text, or none at all, gives the general text.
+  function restoreErrorText(data) {
+    var text = I18N['dashboard.restoreError.' + (data && data.error)] || I18N['dashboard.restoreError.generic'];
+    var section = data && data.sectionId ? (I18N['dashboard.backupSection.' + data.sectionId] || data.sectionId) : '';
+    // A function replacement keeps characters such as $ in the name from being read as patterns.
+    return text.replace('{section}', function () { return section; });
+  }
+
+  // Ends a failed attempt: the popup can be closed again and the Restore button works if a section is still ticked.
+  function endRestoreAttempt(errorText) {
+    restoreBusy = false;
+    restoreConfirmBtn.textContent = I18N['dashboard.restoreConfirm'];
+    refreshRestoreButton();
+    showRestoreError(errorText);
+  }
+
+  // Sends the file text and the ticked sections to POST /panel/backup/restore. The popup is the confirmation, so
+  // this runs at once. A failure keeps the popup open with the server's error and changes nothing; on success the
+  // page reloads, because links, settings and lists may all have changed.
+  function confirmRestore() {
+    var ids = chosenRestoreSections();
+    if (restoreBusy || restoreFileText === null || ids.length === 0) return;
+    restoreBusy = true;
+    restoreErrorEl.hidden = true;
+    restoreConfirmBtn.disabled = true;
+    restoreConfirmBtn.textContent = I18N['dashboard.restoreWorking'];
+    fetch('/panel/backup/restore', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ _csrf: advancedForm.querySelector('input[name="_csrf"]').value, backup: restoreFileText, sections: ids }),
+    })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; });
+      })
+      .then(function (data) {
+        // Only the success body counts: a login page after an expired session is not JSON and gives the general error.
+        if (!data.success) {
+          endRestoreAttempt(restoreErrorText(data));
+          return;
+        }
+        restoreBusy = false;
+        restoreConfirmBtn.textContent = I18N['dashboard.restoreConfirm'];
+        closeRestoreModal();
+        var coresFailed = data.coresReloaded === false;
+        showNotification(I18N[coresFailed ? 'dashboard.msg.restoreCoresFailed' : 'dashboard.msg.restoreDone'], coresFailed ? 'error' : 'success');
+        // A little longer when the cores failed, so the message can be read before the reload.
+        setTimeout(function () { location.reload(); }, coresFailed ? 4000 : 1500);
+      })
+      .catch(function () {
+        endRestoreAttempt(I18N['dashboard.restoreError.generic']);
+      });
+  }
+
   // Custom calendar date picker (End date field) -- reuses the same
   // .modal-backdrop/.modal-box pattern as the QR/confirm modals above
   // instead of a floating popover, so it's responsive for free.
@@ -296,8 +1270,98 @@
   var calendarTitle = document.getElementById('calendarTitle');
   var calendarGrid = document.getElementById('calendarGrid');
   var calPrevBtn = document.getElementById('calPrevBtn');
-  var MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var MONTH_NAMES = [];
+  for (var monthNumber = 1; monthNumber <= 12; monthNumber++) MONTH_NAMES.push(I18N['dashboard.calendar.month' + monthNumber]);
   var calendarViewYear, calendarViewMonth;
+
+  // Persian mode shows a Jalali calendar: Persian month names and digits, Saturday as the first column.
+  // The stored end date stays a Gregorian YYYY-MM-DD; the Jalali code only converts for display and clicks.
+  var JALALI = <%- JSON.stringify(lang === 'fa') %>;
+  var PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+  function localDigits(value) {
+    var text = String(value);
+    return JALALI ? text.replace(/\d/g, function (digit) { return PERSIAN_DIGITS[digit]; }) : text;
+  }
+
+  // Gregorian <-> Jalali conversion (the jalaali-js algorithm, no dependency).
+  var jalali = (function () {
+    var BREAKS = [-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178];
+    function div(a, b) { return ~~(a / b); }
+    function mod(a, b) { return a - ~~(a / b) * b; }
+    // Year data: leap position, the Gregorian year it starts in and the March day of Nowruz.
+    function yearInfo(jy, withoutLeap) {
+      var gy = jy + 621, leapJ = -14, jp = BREAKS[0], jm, jump = 0, leap, leapG, march, n, i;
+      if (jy < jp || jy >= BREAKS[BREAKS.length - 1]) throw new Error('Invalid Jalali year ' + jy);
+      for (i = 1; i < BREAKS.length; i++) {
+        jm = BREAKS[i];
+        jump = jm - jp;
+        if (jy < jm) break;
+        leapJ = leapJ + div(jump, 33) * 8 + div(mod(jump, 33), 4);
+        jp = jm;
+      }
+      n = jy - jp;
+      leapJ = leapJ + div(n, 33) * 8 + div(mod(n, 33) + 3, 4);
+      if (mod(jump, 33) === 4 && jump - n === 4) leapJ += 1;
+      leapG = div(gy, 4) - div((div(gy, 100) + 1) * 3, 4) - 150;
+      march = 20 + leapJ - leapG;
+      if (withoutLeap) return { gy: gy, march: march };
+      if (jump - n < 6) n = n - jump + div(jump + 4, 33) * 33;
+      leap = mod(mod(n + 1, 33) - 1, 4);
+      if (leap === -1) leap = 4;
+      return { leap: leap, gy: gy, march: march };
+    }
+    // Day number of a Gregorian date, and back.
+    function gregorianToDay(gy, gm, gd) {
+      var d = div((gy + div(gm - 8, 6) + 100100) * 1461, 4) + div(153 * mod(gm + 9, 12) + 2, 5) + gd - 34840408;
+      return d - div(div(gy + 100100 + div(gm - 8, 6), 100) * 3, 4) + 752;
+    }
+    function dayToGregorian(day) {
+      var j = 4 * day + 139361631;
+      j = j + div(div(4 * day + 183187720, 146097) * 3, 4) * 4 - 3908;
+      var i = div(mod(j, 1461), 4) * 5 + 308;
+      var gd = div(mod(i, 153), 5) + 1;
+      var gm = mod(div(i, 153), 12) + 1;
+      return { gy: div(j, 1461) - 100100 + div(8 - gm, 6), gm: gm, gd: gd };
+    }
+    function jalaliToDay(jy, jm, jd) {
+      var info = yearInfo(jy, true);
+      return gregorianToDay(info.gy, 3, info.march) + (jm - 1) * 31 - div(jm, 7) * (jm - 7) + jd - 1;
+    }
+    function dayToJalali(day) {
+      var gy = dayToGregorian(day).gy, jy = gy - 621, info = yearInfo(jy, false), k = day - gregorianToDay(gy, 3, info.march);
+      if (k >= 0) {
+        if (k <= 185) return { jy: jy, jm: 1 + div(k, 31), jd: mod(k, 31) + 1 };
+        k -= 186;
+      } else {
+        jy -= 1;
+        k += 179;
+        if (info.leap === 1) k += 1;
+      }
+      return { jy: jy, jm: 7 + div(k, 30), jd: mod(k, 30) + 1 };
+    }
+    return {
+      fromGregorian: function (gy, gm, gd) { return dayToJalali(gregorianToDay(gy, gm, gd)); },
+      toGregorian: function (jy, jm, jd) { return dayToGregorian(jalaliToDay(jy, jm, jd)); },
+      monthLength: function (jy, jm) {
+        if (jm <= 6) return 31;
+        if (jm <= 11) return 30;
+        return yearInfo(jy, false).leap === 0 ? 30 : 29;
+      },
+    };
+  })();
+
+  // A Date as { year, month (0-11), day } in the calendar that is shown.
+  function shownDate(date) {
+    if (!JALALI) return { year: date.getFullYear(), month: date.getMonth(), day: date.getDate() };
+    var j = jalali.fromGregorian(date.getFullYear(), date.getMonth() + 1, date.getDate());
+    return { year: j.jy, month: j.jm - 1, day: j.jd };
+  }
+  // Gregorian YYYY-MM-DD of a day given in the calendar that is shown (month 0-11).
+  function gregorianStrOf(year, month, day) {
+    if (!JALALI) return formatDateStr(year, month, day);
+    var g = jalali.toGregorian(year, month + 1, day);
+    return formatDateStr(g.gy, g.gm - 1, g.gd);
+  }
 
   function parseDateStr(str) {
     var parts = str.split('-').map(Number);
@@ -307,16 +1371,24 @@
     return year + '-' + String(month + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
   }
   function updateTriggerLabel() {
-    endDateLabel.textContent = endDateInput.value
-      ? parseDateStr(endDateInput.value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-      : 'Unlimited';
+    if (!endDateInput.value) {
+      endDateLabel.textContent = I18N['common.unlimited'];
+      return;
+    }
+    var endDate = parseDateStr(endDateInput.value);
+    if (JALALI) {
+      var shown = shownDate(endDate);
+      endDateLabel.textContent = localDigits(shown.day) + ' ' + MONTH_NAMES[shown.month] + ' ' + localDigits(shown.year);
+    } else {
+      endDateLabel.textContent = endDate.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    }
   }
   updateTriggerLabel();
 
   function openCalendar() {
-    var base = parseDateStr(endDateInput.value || todayDateStr);
-    calendarViewYear = base.getFullYear();
-    calendarViewMonth = base.getMonth();
+    var base = shownDate(parseDateStr(endDateInput.value || todayDateStr));
+    calendarViewYear = base.year;
+    calendarViewMonth = base.month;
     renderCalendar();
     document.getElementById('calendar-modal').classList.add('open');
   }
@@ -330,25 +1402,26 @@
     renderCalendar();
   }
   function renderCalendar() {
-    calendarTitle.textContent = MONTH_NAMES[calendarViewMonth] + ' ' + calendarViewYear;
-    var today = parseDateStr(todayDateStr);
-    var todayYear = today.getFullYear();
-    var todayMonth = today.getMonth();
+    calendarTitle.textContent = MONTH_NAMES[calendarViewMonth] + ' ' + localDigits(calendarViewYear);
+    var today = shownDate(parseDateStr(todayDateStr));
+    var todayYear = today.year;
+    var todayMonth = today.month;
     calPrevBtn.disabled = calendarViewYear < todayYear || (calendarViewYear === todayYear && calendarViewMonth <= todayMonth);
 
-    var firstDay = new Date(calendarViewYear, calendarViewMonth, 1).getDay();
-    var daysInMonth = new Date(calendarViewYear, calendarViewMonth + 1, 0).getDate();
+    var firstWeekday = parseDateStr(gregorianStrOf(calendarViewYear, calendarViewMonth, 1)).getDay();
+    var firstDay = JALALI ? (firstWeekday + 1) % 7 : firstWeekday; // Saturday is the first column in Jalali mode
+    var daysInMonth = JALALI ? jalali.monthLength(calendarViewYear, calendarViewMonth + 1) : new Date(calendarViewYear, calendarViewMonth + 1, 0).getDate();
     var html = '';
     for (var i = 0; i < firstDay; i++) {
       html += '<span class="calendar-day calendar-day-empty"></span>';
     }
     for (var day = 1; day <= daysInMonth; day++) {
-      var dateStr = formatDateStr(calendarViewYear, calendarViewMonth, day);
+      var dateStr = gregorianStrOf(calendarViewYear, calendarViewMonth, day);
       var isPast = dateStr < todayDateStr;
       var classes = 'calendar-day';
       if (dateStr === todayDateStr) classes += ' calendar-day-today';
       if (dateStr === endDateInput.value) classes += ' calendar-day-selected';
-      html += '<button type="button" class="' + classes + '"' + (isPast ? ' disabled' : ' onclick="selectDate(\'' + dateStr + '\')"') + '>' + day + '</button>';
+      html += '<button type="button" class="' + classes + '"' + (isPast ? ' disabled' : ' onclick="selectDate(\'' + dateStr + '\')"') + '>' + localDigits(day) + '</button>';
     }
     calendarGrid.innerHTML = html;
   }
@@ -377,6 +1450,7 @@
   });
   function confirmApply() {
     document.getElementById('confirm-modal').classList.remove('open');
+    rememberNotification('dashboard.msg.changesApplied');
     advancedForm.submit();
   }
   function closeConfirmModal() {
@@ -391,18 +1465,20 @@
   }
   function confirmResetUsage() {
     closeResetUsageModal();
+    rememberNotification('dashboard.msg.usageReset');
     document.getElementById('resetUsageForm').submit();
   }
 
-  function openRotateModal() {
-    document.getElementById('rotate-modal').classList.add('open');
+  function openRegenerateModal() {
+    document.getElementById('regenerate-modal').classList.add('open');
   }
-  function closeRotateModal() {
-    document.getElementById('rotate-modal').classList.remove('open');
+  function closeRegenerateModal() {
+    document.getElementById('regenerate-modal').classList.remove('open');
   }
-  function confirmRotate() {
-    closeRotateModal();
-    document.getElementById('rotateForm').submit();
+  function confirmRegenerate() {
+    closeRegenerateModal();
+    rememberNotification('dashboard.msg.regenerateDone');
+    document.getElementById('regenerateForm').submit();
   }
 
   function openPasswordModal() {
@@ -425,7 +1501,7 @@
     var newPassword = passwordForm.new_password.value;
     var confirmPassword = passwordForm.confirm_password.value;
     if (newPassword !== confirmPassword) {
-      showNotification('New password and confirmation do not match.', 'error');
+      showNotification(I18N['dashboard.msg.mismatch'], 'error');
       return;
     }
 
@@ -441,19 +1517,19 @@
         submitBtn.disabled = false;
         if (!result.ok) {
           var messages = {
-            current: 'Current password is incorrect.',
-            short: 'New password must be at least 4 characters.',
-            mismatch: 'New password and confirmation do not match.',
+            current: I18N['dashboard.msg.pwCurrent'],
+            short: I18N['dashboard.msg.pwShort'],
+            mismatch: I18N['dashboard.msg.mismatch'],
           };
-          showNotification(messages[result.data.error] || 'Could not change password.', 'error');
+          showNotification(messages[result.data.error] || I18N['dashboard.msg.pwFailed'], 'error');
           return;
         }
-        showNotification('Password changed successfully.', 'success');
+        showNotification(I18N['dashboard.msg.pwSuccess'], 'success');
         setTimeout(function () { location.reload(); }, 1200);
       })
       .catch(function () {
         submitBtn.disabled = false;
-        showNotification('Could not change password. Please try again.', 'error');
+        showNotification(I18N['dashboard.msg.pwRetry'], 'error');
       });
   });
 </script>

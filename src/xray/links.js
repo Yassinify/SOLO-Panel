@@ -9,8 +9,11 @@
 // client format.
 'use strict';
 
-const { ALPN_VARIANTS, FINGERPRINTS, regionFlag } = require('../utils');
+const { ALPN_VARIANTS, FINGERPRINTS, regionFlag, currentRegion } = require('../utils');
 const { labelForMode } = require('../modes');
+const { fillTemplate, padNumber } = require('../remarkTemplates');
+const { DEFAULT_CONFIG_NAME_TEMPLATE } = require('../outputSettings');
+const { version: APP_VERSION } = require('../../package.json');
 
 // Railway gives every service one HTTPS domain on the standard port.
 const EXTERNAL_PORT = 443;
@@ -29,26 +32,22 @@ function labelForInbound(inbound) {
   return `${coreLabel(inbound.core)} / ${inbound.protocol.toUpperCase()} / ${inbound.transport.toUpperCase()}`;
 }
 
-// Per-link remark, e.g. "🇺🇸 Xray - VLESS - WS - http/1.1 - Chrome". Port is
-// never included -- every link uses the fixed EXTERNAL_PORT (443).
-function remarkFor(inbound, alpn, fingerprint) {
-  const flag = regionFlag();
-  const prefix = flag ? `${flag} ` : '';
-  const fpLabel = labelForMode('fingerprint', fingerprint);
-  return `${prefix}${coreLabel(inbound.core)} - ${inbound.protocol.toUpperCase()} - ${inbound.transport.toUpperCase()} - ${alpn} - ${fpLabel}`;
-}
-
-// Simplified remark, e.g. flag + "VLESS - 01" -- "Advanced options"
-// toggle (advancedOptions.js) on the dashboard. Hides transport/ALPN/
-// fingerprint entirely; `number` is this link's position within its
-// own protocol's sequence (assigned by buildAllClientEntries() below),
-// zero-padded to `width` digits so client apps that sort server lists
-// alphabetically still show them in the right order once there are
-// 10+ variants ("01".. "10", not "1", "10", "2"...).
-function simpleRemarkFor(inbound, number, width) {
-  const flag = regionFlag();
-  const prefix = flag ? `${flag} ` : '';
-  return `${prefix}${inbound.protocol.toUpperCase()} - ${String(number).padStart(width, '0')}`;
+// Per-link remark from the admin's name template (see outputSettings.js and remarkTemplates.js), e.g.
+// "🇺🇸 VLESS - WS - http/1.1 - Chrome". `numbers` holds the running numbers { number, protocolnumber } when the
+// caller knows the whole list; without them {Number} and {ProtocolNumber} stay as typed. Port is never
+// included -- every link uses the fixed EXTERNAL_PORT (443). A missing or empty template means the default.
+function remarkFor(inbound, alpn, fingerprint, nameTemplate, numbers) {
+  const template = typeof nameTemplate === 'string' && nameTemplate ? nameTemplate : DEFAULT_CONFIG_NAME_TEMPLATE;
+  return fillTemplate(template, {
+    flag: regionFlag(),
+    region: currentRegion().name,
+    protocol: inbound.protocol.toUpperCase(),
+    transport: inbound.transport.toUpperCase(),
+    alpn,
+    fingerprint: labelForMode('fingerprint', fingerprint),
+    version: APP_VERSION,
+    ...numbers,
+  });
 }
 
 // Query params shared by vless/trojan, built from a link entry.
@@ -100,7 +99,7 @@ function isBrokenCombo(transport, alpn, fingerprint) {
 // combo: a plain object with everything a serializer needs (`core` is
 // the core serving the row). Returns null if externalHost is unknown,
 // the combo is broken, or the protocol has no link format.
-function buildEntry({ inbound, externalHost, alpn, fingerprint, remarkOverride }) {
+function buildEntry({ inbound, externalHost, alpn, fingerprint, nameTemplate, numbers }) {
   if (!externalHost) return null;
 
   if (isBrokenCombo(inbound.transport, alpn, fingerprint)) return null;
@@ -120,7 +119,7 @@ function buildEntry({ inbound, externalHost, alpn, fingerprint, remarkOverride }
     path: inbound.path,
     alpn,
     fingerprint,
-    remark: remarkOverride || remarkFor(inbound, alpn, fingerprint),
+    remark: remarkFor(inbound, alpn, fingerprint, nameTemplate, numbers),
   };
 }
 
@@ -132,31 +131,28 @@ function toUri(entry) {
 
 // Every entry for one inbound row (one per ALPN x fingerprint combo).
 // alpnValues/fingerprints default to every variant; callers normally
-// pass the admin's currently-enabled subsets (modes.js).
-function buildEntriesForInbound({ inbound, externalHost, alpnValues = ALPN_VARIANTS, fingerprints = FINGERPRINTS }) {
+// pass the admin's currently-enabled subsets (modes.js). A row alone has no list-wide numbering, so
+// {Number} and {ProtocolNumber} in `nameTemplate` stay as typed (buildAllClientEntries() fills them).
+function buildEntriesForInbound({ inbound, externalHost, alpnValues = ALPN_VARIANTS, fingerprints = FINGERPRINTS, nameTemplate }) {
   if (!externalHost) return [];
 
   const entries = [];
   for (const alpn of alpnValues) {
     for (const fingerprint of fingerprints) {
-      const entry = buildEntry({ inbound, externalHost, alpn, fingerprint });
+      const entry = buildEntry({ inbound, externalHost, alpn, fingerprint, nameTemplate });
       if (entry) entries.push(entry);
     }
   }
   return entries;
 }
 
-// Every entry for every inbound row -- the full subscription content.
-// When `simpleRemarks` is true (advancedOptions.js's toggle), every entry's
-// remark is replaced with a short "<protocol> - <number>" form instead of
-// the full descriptive one: the full ordered (inbound, alpn, fingerprint)
-// combo list is built first (excluding broken combos), per-protocol totals
-// are counted to pick each protocol's zero-pad width, then running numbers
-// are assigned within that same order.
-function buildAllClientEntries(inboundRows, externalHost, alpnValues = ALPN_VARIANTS, fingerprints = FINGERPRINTS, simpleRemarks = false) {
-  if (!simpleRemarks) {
-    return inboundRows.flatMap((inbound) => buildEntriesForInbound({ inbound, externalHost, alpnValues, fingerprints }));
-  }
+// Every entry for every inbound row -- the full subscription content, with remarks from `nameTemplate`
+// (outputSettings.js). The full ordered (inbound, alpn, fingerprint) combo list is built first (excluding
+// broken combos) so the running numbers are known: {Number} counts every config in the list, and
+// {ProtocolNumber} counts within the config's own protocol. Both are zero-padded to the width of their
+// list's size, so client apps that sort server lists alphabetically keep the right order ("01".. "10").
+function buildAllClientEntries(inboundRows, externalHost, alpnValues = ALPN_VARIANTS, fingerprints = FINGERPRINTS, nameTemplate) {
+  if (!externalHost) return [];
 
   const combos = [];
   for (const inbound of inboundRows) {
@@ -172,20 +168,20 @@ function buildAllClientEntries(inboundRows, externalHost, alpnValues = ALPN_VARI
   for (const combo of combos) {
     protocolTotals[combo.inbound.protocol] = (protocolTotals[combo.inbound.protocol] || 0) + 1;
   }
-  const protocolWidths = {};
-  for (const [protocol, total] of Object.entries(protocolTotals)) {
-    protocolWidths[protocol] = String(total).length;
-  }
+  const totalWidth = String(combos.length).length;
 
   const protocolCounters = {};
   const entries = [];
-  for (const combo of combos) {
+  combos.forEach((combo, index) => {
     const protocol = combo.inbound.protocol;
     protocolCounters[protocol] = (protocolCounters[protocol] || 0) + 1;
-    const remark = simpleRemarkFor(combo.inbound, protocolCounters[protocol], protocolWidths[protocol]);
-    const entry = buildEntry({ inbound: combo.inbound, externalHost, alpn: combo.alpn, fingerprint: combo.fingerprint, remarkOverride: remark });
+    const numbers = {
+      number: padNumber(index + 1, totalWidth),
+      protocolnumber: padNumber(protocolCounters[protocol], String(protocolTotals[protocol]).length),
+    };
+    const entry = buildEntry({ inbound: combo.inbound, externalHost, alpn: combo.alpn, fingerprint: combo.fingerprint, nameTemplate, numbers });
     if (entry) entries.push(entry);
-  }
+  });
   return entries;
 }
 

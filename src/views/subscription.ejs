@@ -2,29 +2,29 @@
 <div class="container">
   <div class="page-header">
     <div>
-      <h1 style="margin-bottom:4px;">SOLO Subscription Panel</h1>
+      <h1 style="margin-bottom:4px;"><%= t('subscription.heading') %></h1>
     </div>
   </div>
 
   <div class="card">
     <p class="muted" style="margin:0 0 8px; display:flex; align-items:center; gap:8px;">
       <% if (location.iso2) { %>
-        <img class="location-flag" src="https://flagcdn.com/<%= location.iso2 %>.svg" width="20" alt="<%= location.name %> flag" style="display:block; border-radius:2px; flex-shrink:0; height:auto;">
+        <img class="location-flag" src="https://flagcdn.com/<%= location.iso2 %>.svg" width="20" alt="<%= t('subscription.flagAlt', { name: location.name }) %>" style="display:block; border-radius:2px; flex-shrink:0; height:auto;">
       <% } else { %>
         <span><%= location.flag %></span>
       <% } %>
       <span><%= location.name %></span>
     </p>
-    <p class="muted" style="margin:0;">📅 <%= daysLeftText %>&nbsp;&nbsp;📊 <%= usageLeftText %><%- include('partials/infoTip', { text: 'Days left, and data used out of the total allowed. Unlimited means no limit is set.' }) %></p>
+    <p class="muted" style="margin:0;">📅 <%= daysLeftText %>&nbsp;&nbsp;📊 <%= usageLeftText %><%- include('partials/infoTip', { text: t('subscription.usageTip') }) %></p>
 
     <div class="link-box">
-      <code id="sub-raw" tabindex="0" role="button" aria-label="Copy subscription URL to clipboard" title="Click to copy" onclick="copyLink('sub-raw')"><%= subLink %></code>
-      <button type="button" class="btn btn-small qr-icon-btn" title="Show QR" aria-label="Show QR code for subscription URL" onclick="showQr('sub-raw')"><%- qrIconSvg %></button>
+      <code id="sub-raw" tabindex="0" role="button" aria-label="<%= t('subscription.copyUrlAria') %>" title="<%= t('common.copyHint') %>" onclick="copyLink('sub-raw')"><%= subLink %></code>
+      <button type="button" class="btn btn-small qr-icon-btn" title="<%= t('common.showQr') %>" aria-label="<%= t('subscription.qrUrlAria') %>" onclick="showQr('sub-raw')"><%- qrIconSvg %></button>
     </div>
   </div>
 
   <div class="card">
-    <h2 style="margin-bottom:6px;">Available Links<%- include('partials/infoTip', { text: 'Each entry is one way to connect. Open one to copy its link or scan its QR code. Client apps only need the subscription link above, which already includes all of them.' }) %></h2>
+    <h2 style="margin-bottom:6px;"><%= t('subscription.availableLinks') %><%- include('partials/infoTip', { text: t('subscription.linksTip') }) %></h2>
 
     <% endpoints.forEach((ep) => { %>
       <details class="endpoint-card">
@@ -34,44 +34,56 @@
 
         <% if (ep.link) { %>
           <div class="link-box" style="margin-top:12px;">
-            <code id="link-<%= ep.id %>" tabindex="0" role="button" aria-label="Copy link to clipboard" title="Click to copy" onclick="copyLink('link-<%= ep.id %>')"><%= ep.link %></code>
-            <button type="button" class="btn btn-small qr-icon-btn" title="Show QR" aria-label="Show QR code for this link" onclick="showQr('link-<%= ep.id %>')"><%- qrIconSvg %></button>
+            <code id="link-<%= ep.id %>" tabindex="0" role="button" aria-label="<%= t('subscription.copyLinkAria') %>" title="<%= t('common.copyHint') %>" onclick="copyLink('link-<%= ep.id %>')"><%= ep.link %></code>
+            <button type="button" class="btn btn-small qr-icon-btn" title="<%= t('common.showQr') %>" aria-label="<%= t('subscription.qrLinkAria') %>" onclick="showQr('link-<%= ep.id %>')"><%- qrIconSvg %></button>
           </div>
         <% } else { %>
-          <p class="muted" style="margin-top:12px;">Not available yet.</p>
+          <p class="muted" style="margin-top:12px;"><%= t('subscription.notAvailable') %></p>
         <% } %>
 
         <div style="margin-top:16px;">
           <div class="detail-row">
-            <div class="detail-label">Core</div>
+            <div class="detail-label"><%= t('subscription.core') %></div>
             <div class="detail-value"><%= ep.core %></div>
           </div>
           <div class="detail-row">
-            <div class="detail-label">Protocol</div>
+            <div class="detail-label"><%= t('subscription.protocol') %></div>
             <div class="detail-value"><%= ep.protocol %></div>
           </div>
           <div class="detail-row">
-            <div class="detail-label">Transport</div>
+            <div class="detail-label"><%= t('subscription.transport') %></div>
             <div class="detail-value"><%= ep.transport %></div>
           </div>
           <div class="detail-row">
-            <div class="detail-label">Security</div>
+            <div class="detail-label"><%= t('subscription.security') %></div>
             <div class="detail-value">TLS</div>
           </div>
         </div>
 
         <% if (ep.variantCount > 1) { %>
-          <p class="muted" style="margin:12px 0 0; font-size:12px;"><%= ep.variantCount %> variants in the full feed above.</p>
+          <p class="muted" style="margin:12px 0 0; font-size:12px;"><%= t('subscription.variants', { count: d(ep.variantCount) }) %></p>
         <% } %>
       </details>
     <% }) %>
   </div>
+  <%# Page entrance, once per browser session. This script is the last child of the container, so it does not shift the position of the cards that the entrance delays follow. Without usable storage there is no entrance. %>
+  <script>
+    (function () {
+      try {
+        if (sessionStorage.getItem('enter:subscription')) return;
+        sessionStorage.setItem('enter:subscription', '1');
+      } catch (e) {
+        return;
+      }
+      document.currentScript.parentNode.classList.add('enter');
+    })();
+  </script>
 </div>
 
 <%- include('partials/qrModal') %>
 <%- include('partials/infoTipScript') %>
 
-<div class="toast" id="copy-toast" role="status" aria-live="polite">Copied to clipboard</div>
+<div class="toast" id="copy-toast" role="status" aria-live="polite"><%= t('common.copied') %></div>
 <script>
   function copyLink(elementId) {
     const text = document.getElementById(elementId).textContent;
